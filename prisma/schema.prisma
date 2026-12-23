@@ -39,6 +39,16 @@ model User {
   updatedAt      DateTime    @updatedAt @map("updated_at")
   auditLogs      AuditLog[]
 
+  createdWorkOrders    WorkOrder[]      @relation("WorkOrderCreatedBy")
+  dispatchedWorkOrders WorkOrder[]      @relation("WorkOrderDispatchedBy")
+  assignedWorkOrders   WorkOrder[]      @relation("WorkOrderAssignee")
+  confirmedWorkOrders  WorkOrder[]      @relation("WorkOrderConfirmedBy")
+  reviewedWorkOrders   WorkOrder[]      @relation("WorkOrderReviewedBy")
+  workOrderEvents      WorkOrderEvent[] @relation("WorkOrderEventActor")
+  fromWorkOrderEvents  WorkOrderEvent[] @relation("WorkOrderEventFromAssignee")
+  toWorkOrderEvents    WorkOrderEvent[] @relation("WorkOrderEventToAssignee")
+  uploadedAttachments  Attachment[]     @relation("AttachmentUploadedBy")
+
   @@map("users")
 }
 
@@ -82,6 +92,7 @@ model Customer {
   status       CustomerStatus @default(ACTIVE)
   notes        String?
   stores       Store[]
+  workOrders   WorkOrder[]
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
@@ -102,6 +113,7 @@ model Store {
   contactPhone String?     @map("contact_phone")
   status       StoreStatus @default(ACTIVE)
   devices      Device[]
+  workOrders   WorkOrder[]
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @updatedAt @map("updated_at")
 
@@ -125,6 +137,7 @@ model Device {
   warrantyStart DateTime?    @map("warranty_start") @db.Date
   warrantyEnd   DateTime?    @map("warranty_end") @db.Date
   status        DeviceStatus @default(ACTIVE)
+  workOrders    WorkOrder[]
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
@@ -177,4 +190,172 @@ model PublicUploadRateLimit {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("public_upload_rate_limits")
+}
+
+enum WorkOrderType {
+  REPAIR
+  INSPECTION
+  INSTALLATION
+}
+
+enum WorkOrderSource {
+  CUSTOMER_QR
+  SERVICE_MANUAL
+  TECHNICIAN_MANUAL
+}
+
+enum WorkOrderCreatorType {
+  CUSTOMER
+  USER
+}
+
+enum WorkOrderStatus {
+  PENDING_CONFIRM
+  PENDING_DISPATCH
+  PENDING_ACCEPT
+  PENDING_VISIT
+  IN_SERVICE
+  PENDING_REVIEW
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ServiceType {
+  IN_WARRANTY
+  OUT_OF_WARRANTY
+}
+
+enum HandlingMethod {
+  ONSITE
+  REMOTE
+  OTHER
+}
+
+enum CancelType {
+  DUPLICATE
+  INVALID
+  TEST
+  OTHER
+}
+
+enum AttachmentCategory {
+  REPORT
+  SERVICE
+  PART_IMAGE
+  OTHER
+}
+
+model WorkOrder {
+  id                  String               @id @default(uuid()) @db.Uuid
+  orderNo             String               @unique @map("order_no")
+  orderType           WorkOrderType        @map("order_type")
+  source              WorkOrderSource
+  idempotencyKey      String               @unique @map("idempotency_key")
+  creatorType         WorkOrderCreatorType @map("creator_type")
+  createdBy           String?              @map("created_by") @db.Uuid
+  creator             User?                @relation("WorkOrderCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  creatorNameSnapshot String               @map("creator_name_snapshot")
+  customerId          String?              @map("customer_id") @db.Uuid
+  customer            Customer?            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  storeId             String?              @map("store_id") @db.Uuid
+  store               Store?               @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  deviceId            String?              @map("device_id") @db.Uuid
+  device              Device?              @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  storeNameInput      String               @map("store_name_input")
+  serialNoSnapshot    String               @map("serial_no_snapshot")
+  productSeries       String?              @map("product_series")
+  productModel        String?              @map("product_model")
+  status              WorkOrderStatus      @default(PENDING_CONFIRM)
+  contactName         String               @map("contact_name")
+  contactPhone        String               @map("contact_phone")
+  serviceAddress      String               @map("service_address")
+  faultDescription    String               @map("fault_description")
+  priority            WorkOrderPriority    @default(NORMAL)
+  expectedVisitAt     DateTime?            @map("expected_visit_at")
+  serviceType         ServiceType?         @map("service_type")
+  handlingMethod      HandlingMethod?      @map("handling_method")
+  feeAmount           Decimal?             @map("fee_amount") @db.Decimal(12, 2)
+  assigneeId          String?              @map("assignee_id") @db.Uuid
+  assignee            User?                @relation("WorkOrderAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  dispatchedBy        String?              @map("dispatched_by") @db.Uuid
+  dispatcher          User?                @relation("WorkOrderDispatchedBy", fields: [dispatchedBy], references: [id], onDelete: Restrict)
+  dispatchedAt        DateTime?            @map("dispatched_at")
+  confirmedBy         String?              @map("confirmed_by") @db.Uuid
+  confirmer           User?                @relation("WorkOrderConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+  confirmedAt         DateTime?            @map("confirmed_at")
+  acceptedAt          DateTime?            @map("accepted_at")
+  arrivedAt           DateTime?            @map("arrived_at")
+  submittedReviewAt   DateTime?            @map("submitted_review_at")
+  reviewedBy          String?              @map("reviewed_by") @db.Uuid
+  reviewer            User?                @relation("WorkOrderReviewedBy", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  reviewedAt          DateTime?            @map("reviewed_at")
+  reviewNote          String?              @map("review_note")
+  completedAt         DateTime?            @map("completed_at")
+  cancelType          CancelType?          @map("cancel_type")
+  cancelReason        String?              @map("cancel_reason")
+  previousOrderId     String?              @map("previous_order_id") @db.Uuid
+  previousOrder       WorkOrder?           @relation("WorkOrderPrevious", fields: [previousOrderId], references: [id], onDelete: SetNull)
+  nextOrders          WorkOrder[]          @relation("WorkOrderPrevious")
+  version             Int                  @default(0)
+  events              WorkOrderEvent[]
+  attachments         Attachment[]
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+
+  @@index([orderType])
+  @@index([source])
+  @@index([status, createdAt])
+  @@index([deviceId])
+  @@index([serialNoSnapshot])
+  @@index([assigneeId, status])
+  @@index([createdAt])
+  @@map("work_orders")
+}
+
+model WorkOrderEvent {
+  id                String           @id @default(uuid()) @db.Uuid
+  workOrderId       String           @map("work_order_id") @db.Uuid
+  workOrder         WorkOrder        @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  action            String
+  fromStatus        WorkOrderStatus? @map("from_status")
+  toStatus          WorkOrderStatus? @map("to_status")
+  fromAssigneeId    String?          @map("from_assignee_id") @db.Uuid
+  fromAssignee      User?            @relation("WorkOrderEventFromAssignee", fields: [fromAssigneeId], references: [id], onDelete: Restrict)
+  toAssigneeId      String?          @map("to_assignee_id") @db.Uuid
+  toAssignee        User?            @relation("WorkOrderEventToAssignee", fields: [toAssigneeId], references: [id], onDelete: Restrict)
+  actorId           String?          @map("actor_id") @db.Uuid
+  actor             User?            @relation("WorkOrderEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorNameSnapshot String           @map("actor_name_snapshot")
+  reason            String?
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  @@index([workOrderId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("work_order_events")
+}
+
+model Attachment {
+  id           String             @id @default(uuid()) @db.Uuid
+  workOrderId  String?            @map("work_order_id") @db.Uuid
+  workOrder    WorkOrder?         @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  partId       String?            @map("part_id") @db.Uuid
+  category     AttachmentCategory
+  storageKey   String             @unique @map("storage_key")
+  originalName String             @map("original_name")
+  mimeType     String             @map("mime_type")
+  sizeBytes    Int                @map("size_bytes")
+  uploadedBy   String?            @map("uploaded_by") @db.Uuid
+  uploader     User?              @relation("AttachmentUploadedBy", fields: [uploadedBy], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  @@index([workOrderId])
+  @@index([partId, category])
+  @@map("attachments")
 }

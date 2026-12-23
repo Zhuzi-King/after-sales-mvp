@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isValidWorkOrderNo } from "../../src/modules/work-orders/order-number";
+import { generateWorkOrderNo, isValidWorkOrderNo } from "../../src/modules/work-orders/order-number";
 import {
   PUBLIC_REPORT_FORM_FIELDS,
   PUBLIC_REPORT_ORDER_TYPE,
   PUBLIC_REPORT_PHOTO_TYPES,
   PUBLIC_REPORT_REQUIRED_FIELDS,
   PUBLIC_REPORT_SOURCE,
+  normalizeSerialNoForMatch,
   parsePublicReportInput,
+  parsePublicReportSubmission,
   publicReportInputSchema,
+  publicReportSubmissionSchema,
+  toExpectedVisitAtDate,
 } from "../../src/modules/work-orders/public-report";
 import {
   buildUniversalReportUrl,
@@ -94,6 +98,53 @@ describe("public repair report validation", () => {
     expect(() => publicReportInputSchema.parse({ ...validReport, expectedVisitAt: "2026-02-30T09:30" })).toThrow();
     expect(() => publicReportInputSchema.parse({ ...validReport, expectedVisitAt: "2026-12-24 09:30" })).toThrow();
     expect(() => publicReportInputSchema.parse({ ...validReport, expectedVisitAt: "2026-12-24T24:00" })).toThrow();
+  });
+
+  it("requires a valid idempotency key and distinct upload tokens for submissions", () => {
+    const token = "A".repeat(43);
+    const idempotencyKey = "123E4567-E89B-12D3-A456-426614174000";
+    const parsed = parsePublicReportSubmission({
+      ...validReport,
+      idempotencyKey,
+      uploadTokens: [token],
+    });
+    expect(parsed).toMatchObject({
+      orderType: "REPAIR",
+      source: "CUSTOMER_QR",
+      idempotencyKey: idempotencyKey.toLowerCase(),
+      uploadTokens: [token],
+    });
+    expect(parsePublicReportSubmission({ ...validReport, idempotencyKey }).uploadTokens).toEqual([]);
+    expect(() => publicReportSubmissionSchema.parse({ ...validReport })).toThrow();
+    expect(() => publicReportSubmissionSchema.parse({ ...validReport, idempotencyKey: "not-a-uuid" })).toThrow();
+    expect(() => publicReportSubmissionSchema.parse({
+      ...validReport,
+      idempotencyKey,
+      uploadTokens: [token, token],
+    })).toThrow();
+    expect(() => publicReportSubmissionSchema.parse({
+      ...validReport,
+      idempotencyKey,
+      uploadTokens: ["short"],
+    })).toThrow();
+    expect(() => publicReportSubmissionSchema.parse({
+      ...validReport,
+      idempotencyKey,
+      orderType: "REPAIR",
+    })).toThrow();
+  });
+
+  it("normalizes SN for exact matching and converts local visit time from UTC+8", () => {
+    expect(normalizeSerialNoForMatch("  sn-AbC-001  ")).toBe("SN-ABC-001");
+    expect(toExpectedVisitAtDate(null)).toBeNull();
+    expect(toExpectedVisitAtDate("2026-12-24T09:30")?.toISOString()).toBe("2026-12-24T01:30:00.000Z");
+    expect(toExpectedVisitAtDate("2026-12-24T09:30:45")?.toISOString()).toBe("2026-12-24T01:30:45.000Z");
+  });
+
+  it("generates work order numbers in the frozen external format", () => {
+    const orderNo = generateWorkOrderNo(new Date("2026-12-23T17:30:00.000Z"));
+    expect(orderNo).toMatch(/^WO-20261223-[A-Z0-9]{6}$/);
+    expect(isValidWorkOrderNo(orderNo)).toBe(true);
   });
 });
 

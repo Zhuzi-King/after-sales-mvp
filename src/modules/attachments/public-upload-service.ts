@@ -10,16 +10,17 @@ import {
   buildStagingStorageKey,
   getClientIp,
   hashUploadToken,
+  publicReportSubmissionRateKey,
   publicUploadRateKey,
   sanitizeOriginalName,
 } from "./public-upload-security";
 
-export async function enforcePublicUploadRateLimit(
-  headers: Pick<Headers, "get">,
+async function enforcePublicRateLimit(
+  keyHash: string,
   config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
-  now = new Date(),
+  label: string,
+  now: Date,
 ) {
-  const keyHash = publicUploadRateKey(getClientIp(headers));
   const windowCutoff = new Date(now.getTime() - config.rateWindowMs);
   const rows = await getPrismaClient().$queryRaw<Array<{ request_count: number; window_started_at: Date }>>`
     INSERT INTO public_upload_rate_limits (key_hash, window_started_at, request_count, updated_at)
@@ -37,17 +38,33 @@ export async function enforcePublicUploadRateLimit(
     RETURNING request_count, window_started_at
   `;
   const row = rows[0];
-  if (!row) throw new Error("Public upload rate limit update returned no row");
+  if (!row) throw new Error("Public rate limit update returned no row");
   if (Number(row.request_count) > config.rateMaxRequests) {
     const retryAfterMs = Math.max(1000, row.window_started_at.getTime() + config.rateWindowMs - now.getTime());
     const retryAfterSeconds = Math.ceil(retryAfterMs / 1000);
     throw new ApiError(
       429,
       "RATE_LIMITED",
-      `照片上传过于频繁，请在 ${retryAfterSeconds} 秒后重试`,
+      `${label}过于频繁，请在 ${retryAfterSeconds} 秒后重试`,
       { "Retry-After": String(retryAfterSeconds) },
     );
   }
+}
+
+export async function enforcePublicUploadRateLimit(
+  headers: Pick<Headers, "get">,
+  config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
+  now = new Date(),
+) {
+  await enforcePublicRateLimit(publicUploadRateKey(getClientIp(headers)), config, "照片上传", now);
+}
+
+export async function enforcePublicReportSubmissionRateLimit(
+  headers: Pick<Headers, "get">,
+  config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
+  now = new Date(),
+) {
+  await enforcePublicRateLimit(publicReportSubmissionRateKey(getClientIp(headers)), config, "报修提交", now);
 }
 
 type PreparedPhoto = {

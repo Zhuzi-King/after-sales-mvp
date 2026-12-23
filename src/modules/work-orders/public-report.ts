@@ -3,6 +3,8 @@ import { z } from "zod";
 export const PUBLIC_REPORT_ORDER_TYPE = "REPAIR" as const;
 export const PUBLIC_REPORT_SOURCE = "CUSTOMER_QR" as const;
 export const PUBLIC_REPORT_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const PUBLIC_REPORT_TIMEZONE_OFFSET = "+08:00" as const;
+export const PUBLIC_REPORT_MAX_PHOTO_TOKENS = 20;
 
 export const PUBLIC_REPORT_FORM_FIELDS = [
   "contactName",
@@ -59,7 +61,7 @@ const expectedVisitAtSchema = z.string()
   .refine((value) => !value || isValidLocalDateTime(value), "期望上门时间格式无效")
   .transform((value) => (value ? value : null));
 
-export const publicReportInputSchema = z.object({
+const publicReportFieldShape = {
   orderType: z.never({ error: "工单类型由系统固定为维修，客户端不能指定工单类型" }).optional(),
   contactName: z.string()
     .trim()
@@ -88,6 +90,25 @@ export const publicReportInputSchema = z.object({
     .min(1, "故障描述不能为空")
     .max(2000, "故障描述不能超过 2000 个字符"),
   expectedVisitAt: expectedVisitAtSchema,
+};
+
+export const publicReportInputSchema = z.object(publicReportFieldShape).strict();
+
+const idempotencyKeySchema = z.string()
+  .trim()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "报修提交标识格式无效")
+  .transform((value) => value.toLowerCase());
+
+const uploadTokenSchema = z.string()
+  .regex(/^[A-Za-z0-9_-]{43}$/, "照片上传凭据格式无效");
+
+export const publicReportSubmissionSchema = z.object({
+  ...publicReportFieldShape,
+  idempotencyKey: idempotencyKeySchema,
+  uploadTokens: z.array(uploadTokenSchema)
+    .max(PUBLIC_REPORT_MAX_PHOTO_TOKENS, `一次最多提交 ${PUBLIC_REPORT_MAX_PHOTO_TOKENS} 张照片`)
+    .default([])
+    .refine((tokens) => new Set(tokens).size === tokens.length, "照片上传凭据不能重复"),
 }).strict();
 
 type PublicReportFields = z.infer<typeof publicReportInputSchema>;
@@ -95,6 +116,13 @@ type PublicReportFields = z.infer<typeof publicReportInputSchema>;
 export type PublicReportSubmission = Omit<PublicReportFields, "orderType"> & {
   orderType: typeof PUBLIC_REPORT_ORDER_TYPE;
   source: typeof PUBLIC_REPORT_SOURCE;
+};
+
+export type PublicReportOrderSubmission = Omit<PublicReportSubmission, "orderType" | "source"> & {
+  orderType: typeof PUBLIC_REPORT_ORDER_TYPE;
+  source: typeof PUBLIC_REPORT_SOURCE;
+  idempotencyKey: string;
+  uploadTokens: string[];
 };
 
 export function parsePublicReportInput(input: unknown): PublicReportSubmission {
@@ -111,4 +139,32 @@ export function parsePublicReportInput(input: unknown): PublicReportSubmission {
     faultDescription: data.faultDescription,
     expectedVisitAt: data.expectedVisitAt,
   };
+}
+
+export function parsePublicReportSubmission(input: unknown): PublicReportOrderSubmission {
+  const data = publicReportSubmissionSchema.parse(input);
+  return {
+    orderType: PUBLIC_REPORT_ORDER_TYPE,
+    source: PUBLIC_REPORT_SOURCE,
+    idempotencyKey: data.idempotencyKey,
+    uploadTokens: data.uploadTokens,
+    contactName: data.contactName,
+    contactPhone: data.contactPhone,
+    storeName: data.storeName,
+    serviceAddress: data.serviceAddress,
+    serialNo: data.serialNo,
+    productSeries: data.productSeries,
+    faultDescription: data.faultDescription,
+    expectedVisitAt: data.expectedVisitAt,
+  };
+}
+
+export function normalizeSerialNoForMatch(serialNo: string) {
+  return serialNo.trim().toUpperCase();
+}
+
+export function toExpectedVisitAtDate(value: string | null) {
+  if (!value) return null;
+  const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
+  return new Date(`${withSeconds}${PUBLIC_REPORT_TIMEZONE_OFFSET}`);
 }

@@ -21,6 +21,10 @@ export function publicUploadRateKey(ip: string) {
   return createHash("sha256").update(`after-sales-mvp:public-upload-rate:${ip}`).digest("hex");
 }
 
+export function publicReportSubmissionRateKey(ip: string) {
+  return createHash("sha256").update(`after-sales-mvp:public-report-submission-rate:${ip}`).digest("hex");
+}
+
 export function buildStagingStorageKey(createdAt: Date, id: string, extension: "jpg" | "png" | "webp") {
   const year = String(createdAt.getUTCFullYear()).padStart(4, "0");
   const month = String(createdAt.getUTCMonth() + 1).padStart(2, "0");

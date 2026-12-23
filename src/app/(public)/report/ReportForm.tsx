@@ -9,7 +9,7 @@ import {
   type PublicUploadResponseItem,
 } from "@/modules/attachments/public-upload";
 import type { PublicReportFormField } from "@/modules/work-orders/public-report";
-import { validatePublicReport } from "./actions";
+import { submitPublicReport } from "./actions";
 import { INITIAL_PUBLIC_REPORT_FORM_STATE } from "./form-state";
 
 type ReportFormValues = Record<PublicReportFormField, string>;
@@ -32,8 +32,15 @@ function photoTypeLabel(mimeType: string) {
   return mimeType;
 }
 
-export function ReportForm({ photoLimits }: { photoLimits: PublicUploadLimits }) {
-  const [state, formAction, pending] = useActionState(validatePublicReport, INITIAL_PUBLIC_REPORT_FORM_STATE);
+export function ReportForm({
+  photoLimits,
+  initialIdempotencyKey,
+}: {
+  photoLimits: PublicUploadLimits;
+  initialIdempotencyKey: string;
+}) {
+  const [state, formAction, pending] = useActionState(submitPublicReport, INITIAL_PUBLIC_REPORT_FORM_STATE);
+  const [idempotencyKey] = useState(initialIdempotencyKey);
   const [values, setValues] = useState<ReportFormValues>(INITIAL_VALUES);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadedPhotos, setUploadedPhotos] = useState<PublicUploadResponseItem[]>([]);
@@ -93,7 +100,7 @@ export function ReportForm({ photoLimits }: { photoLimits: PublicUploadLimits })
       setUploadedPhotos(result.uploads);
       setSelectedFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setUploadMessage(`已上传 ${result.uploads.length} 张照片到私有暂存区，尚未生成报修单；正式建单时再绑定。`);
+      setUploadMessage(`已上传 ${result.uploads.length} 张照片到私有暂存区；提交报修后将绑定到本次工单。`);
     } catch (error) {
       if (error instanceof TypeError) {
         setUploadError("网络异常，照片上传失败，请稍后重试。");
@@ -109,6 +116,10 @@ export function ReportForm({ photoLimits }: { photoLimits: PublicUploadLimits })
 
   return (
     <form className="report-form" action={formAction} aria-label="自助收银机维修报修表单">
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      {uploadedPhotos.map((photo) => (
+        <input key={photo.uploadToken} type="hidden" name="uploadTokens" value={photo.uploadToken} />
+      ))}
       <div className="report-fixed-type">
         <span className="report-fixed-label">工单类型</span>
         <strong>维修工单</strong>
@@ -293,21 +304,18 @@ export function ReportForm({ photoLimits }: { photoLimits: PublicUploadLimits })
       </fieldset>
 
       <p className="report-stage-note">
-        当前阶段支持将现场照片上传到私有存储暂存，并校验表单信息；正式匿名建单、照片绑定与提交将在后续任务接入，本页目前不会生成报修单。
+        提交后系统会按设备 SN 匹配启用中的设备档案；SN 未匹配也会先登记为待客服确认工单，不会自动创建或修改客户、门店和设备档案。
       </p>
 
       {state.message ? (
-        <p
-          className={`report-form-message ${state.status === "validated" ? "is-validated" : "is-error"}`}
-          role={state.status === "validated" ? "status" : "alert"}
-        >
+        <p className="report-form-message is-error" role="alert">
           {state.message}
         </p>
       ) : null}
 
       <div className="report-form-actions">
         <button className="report-submit" type="submit" disabled={pending}>
-          {pending ? "校验中..." : "提交前校验"}
+          {pending ? "提交中..." : "提交报修"}
         </button>
         <span className="report-field-hint">带 <span className="report-required" aria-hidden="true">*</span> 的项目为必填项。</span>
       </div>
