@@ -1,0 +1,103 @@
+name: after-sales-test
+
+services:
+  postgres:
+    image: docker.m.daocloud.io/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: after_sales_test
+      POSTGRES_USER: after_sales
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U after_sales -d after_sales_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  localstack:
+    image: docker.m.daocloud.io/localstack/localstack@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+      AWS_DEFAULT_REGION: us-east-1
+      S3_VALIDATE_SIGNATURES: "1"
+      S3_SKIP_SIGNATURE_VALIDATION: "0"
+    volumes:
+      - localstack_data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4566/_localstack/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  storage_init:
+    image: docker.m.daocloud.io/localstack/localstack@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
+    env_file:
+      - .env
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      LOCALSTACK_HOST: localstack
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        awslocal s3 mb "s3://$${S3_BUCKET}"
+        awslocal s3api put-bucket-acl --bucket "$${S3_BUCKET}" --acl private
+        awslocal s3api put-public-access-block --bucket "$${S3_BUCKET}" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://after_sales:${POSTGRES_PASSWORD}@postgres:5432/after_sales_test
+      S3_ENDPOINT: http://localstack:4566
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: postgresql://after_sales:${POSTGRES_PASSWORD}@postgres:5432/after_sales_test
+      S3_ENDPOINT: http://localstack:4566
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      storage_init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/api/health/ready').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  localstack_data:

@@ -1,0 +1,2 @@
+-- Establishes the Prisma migration history without adding business tables.
+-- Business tables are introduced by their owning tasks.
