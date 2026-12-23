@@ -42,7 +42,7 @@ const BACKEND_GROUPS: NavigationGroup[] = [
         label: "待确认报修",
         description: "通用码报修、SN 匹配、资料补齐、确认或作废",
         permission: "work-orders:review",
-        plannedTask: "T2.6",
+        plannedTask: null,
       },
       {
         href: "/admin/work-orders/new",

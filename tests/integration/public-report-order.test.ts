@@ -84,9 +84,10 @@ async function createBase(actorId: string, suffix: string) {
 async function masterCounts() {
   const result = await db.query<{ customers: number; stores: number; devices: number }>(
     `SELECT
-       (SELECT count(*) FROM customers)::int AS customers,
-       (SELECT count(*) FROM stores)::int AS stores,
-       (SELECT count(*) FROM devices)::int AS devices`,
+       (SELECT count(*) FROM customers WHERE customer_code LIKE $1 OR name ILIKE $1)::int AS customers,
+       (SELECT count(*) FROM stores WHERE store_code LIKE $1 OR name ILIKE $1)::int AS stores,
+       (SELECT count(*) FROM devices WHERE device_code LIKE $1 OR serial_no ILIKE $1)::int AS devices`,
+    [`${prefix}%`],
   );
   return result.rows[0];
 }
