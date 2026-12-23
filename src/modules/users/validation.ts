@@ -27,6 +27,14 @@ export const updateUserSchema = z.object({
 
 export const resetPasswordSchema = z.object({ password: passwordSchema });
 
+export const changePasswordSchema = z.object({
+  currentPassword: passwordSchema,
+  newPassword: passwordSchema,
+}).refine((value) => value.currentPassword !== value.newPassword, {
+  message: "新密码不能与当前密码相同",
+  path: ["newPassword"],
+});
+
 export const listUsersQuerySchema = z.object({
   query: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),

@@ -1,8 +1,8 @@
 import type { Prisma, User } from "../../generated/prisma/client";
 import { ApiError } from "../../lib/api";
 import { getPrismaClient } from "../../lib/prisma";
-import { hashPassword } from "../auth/service";
-import { createUserSchema, listUsersQuerySchema, normalizeWorkerType, resetPasswordSchema, updateUserSchema } from "./validation";
+import { hashPassword, verifyPassword } from "../auth/service";
+import { changePasswordSchema, createUserSchema, listUsersQuerySchema, normalizeWorkerType, resetPasswordSchema, updateUserSchema } from "./validation";
 
 export function toSafeUser(user: User) {
   return {
@@ -165,6 +165,42 @@ export async function resetUserPassword(actorId: string, userId: string, input: 
     });
     await tx.auditLog.create({
       data: { actorId, action: "USER_RESET_PASSWORD", entityType: "USER", entityId: user.id, afterData: { sessionVersion: user.sessionVersion } },
+    });
+    return toSafeUser(user);
+  });
+}
+
+export async function changeOwnPassword(userId: string, input: unknown) {
+  const { currentPassword, newPassword } = changePasswordSchema.parse(input);
+  const passwordHash = await hashPassword(newPassword);
+  const prisma = getPrismaClient();
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.user.findFirst({ where: { id: userId, status: "ACTIVE" } });
+    if (!before) throw new ApiError(401, "UNAUTHENTICATED", "请先登录或重新登录");
+    if (!await verifyPassword(before.passwordHash, currentPassword)) {
+      throw new ApiError(400, "INVALID_CURRENT_PASSWORD", "当前密码不正确");
+    }
+    const result = await tx.user.updateMany({
+      where: {
+        id: userId,
+        status: "ACTIVE",
+        passwordHash: before.passwordHash,
+        sessionVersion: before.sessionVersion,
+      },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+    if (result.count === 0) {
+      throw new ApiError(409, "PASSWORD_CHANGED", "密码已被修改，请重新登录");
+    }
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    await tx.auditLog.create({
+      data: {
+        actorId: userId,
+        action: "USER_CHANGE_PASSWORD",
+        entityType: "USER",
+        entityId: user.id,
+        afterData: { sessionVersion: user.sessionVersion },
+      },
     });
     return toSafeUser(user);
   });

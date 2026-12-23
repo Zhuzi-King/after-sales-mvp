@@ -12,6 +12,10 @@ export function hashPassword(password: string) {
   return hash(password);
 }
 
+export function verifyPassword(passwordHash: string, password: string) {
+  return verify(passwordHash, password);
+}
+
 export async function verifyCredentials(input: unknown): Promise<User | null> {
   const parsed = credentialsSchema.safeParse(input);
   if (!parsed.success) return null;
@@ -19,7 +23,7 @@ export async function verifyCredentials(input: unknown): Promise<User | null> {
   const prisma = getPrismaClient();
   const user = await prisma.user.findUnique({ where: { username: parsed.data.username } });
   if (!user || user.status !== "ACTIVE") return null;
-  if (!await verify(user.passwordHash, parsed.data.password)) return null;
+  if (!await verifyPassword(user.passwordHash, parsed.data.password)) return null;
 
   return prisma.user.update({
     where: { id: user.id },

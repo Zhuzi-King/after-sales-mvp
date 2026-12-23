@@ -89,6 +89,7 @@ export function AdminShell({ user, groups, children }: AdminShellProps) {
             <div className="admin-user">
               <span>{user.name}</span>
               <span className="role-pill">{user.roleLabel}</span>
+              <Link className="logout-button" href="/account/password">修改密码</Link>
               <LogoutButton />
             </div>
           </Header>

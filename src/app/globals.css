@@ -546,6 +546,12 @@ h2 {
   font-size: 12px;
 }
 
+.mobile-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .mobile-userline {
   display: flex;
   justify-content: space-between;

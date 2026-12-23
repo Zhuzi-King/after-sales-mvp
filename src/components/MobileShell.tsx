@@ -26,7 +26,16 @@ export function MobileShell({ user, children }: MobileShellProps) {
 
   return (
     <div className="mobile-frame">
-      <NavBar className="mobile-navbar" back={null} right={<LogoutButton />}>
+      <NavBar
+        className="mobile-navbar"
+        back={null}
+        right={
+          <div className="mobile-nav-actions">
+            <Link className="logout-button" href="/account/password">修改密码</Link>
+            <LogoutButton />
+          </div>
+        }
+      >
         <Link className="mobile-brand" href="/m">售后移动端</Link>
       </NavBar>
       <div className="mobile-userline">

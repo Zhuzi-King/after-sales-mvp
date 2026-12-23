@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../src/lib/api";
-import { createUserSchema, listUsersQuerySchema, normalizeWorkerType } from "../../src/modules/users/validation";
+import { changePasswordSchema, createUserSchema, listUsersQuerySchema, normalizeWorkerType } from "../../src/modules/users/validation";
 
 describe("user management validation", () => {
   it("normalizes a valid username and applies list defaults", () => {
@@ -23,5 +23,14 @@ describe("user management validation", () => {
 
   it("rejects short passwords and invalid usernames", () => {
     expect(() => createUserSchema.parse({ username: "x", password: "short", name: "用户", role: "ADMIN" })).toThrow();
+  });
+
+  it("requires distinct current and new passwords within the password length limits", () => {
+    expect(changePasswordSchema.parse({ currentPassword: "current-password", newPassword: "new-password" })).toEqual({
+      currentPassword: "current-password",
+      newPassword: "new-password",
+    });
+    expect(() => changePasswordSchema.parse({ currentPassword: "same-password", newPassword: "same-password" })).toThrow();
+    expect(() => changePasswordSchema.parse({ currentPassword: "short", newPassword: "new-password" })).toThrow();
   });
 });
