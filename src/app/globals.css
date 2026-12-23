@@ -1759,6 +1759,18 @@ h2 {
   font-weight: 600;
 }
 
+.created-duplicate-block {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #d7e6df;
+}
+
+.created-duplicate-block h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
 @media print {
   body,
   .public-shell {

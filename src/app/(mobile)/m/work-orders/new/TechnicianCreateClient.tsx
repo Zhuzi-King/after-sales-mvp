@@ -1,7 +1,9 @@
 "use client";
 
+import { DuplicateHintNotice } from "@/components/DuplicateHintNotice";
+import { createClientUuid } from "@/lib/client-uuid";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   HANDLING_METHOD_LABELS,
   HANDLING_METHODS,
@@ -61,6 +63,12 @@ export function TechnicianCreateClient() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [createdOrder, setCreatedOrder] = useState<TechnicianWorkOrderSummary | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  function getIdempotencyKey() {
+    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = createClientUuid();
+    return idempotencyKeyRef.current;
+  }
 
   const taskLabel = WORK_ORDER_TASK_LABELS[orderType];
 
@@ -108,6 +116,7 @@ export function TechnicianCreateClient() {
   }
 
   function resetForm() {
+    idempotencyKeyRef.current = null;
     setSerialNo("");
     setMatchedDevice(null);
     setContactName("");
@@ -141,6 +150,7 @@ export function TechnicianCreateClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          idempotencyKey: getIdempotencyKey(),
           orderType,
           serialNo: matchedDevice.serialNo,
           contactName: contactName.trim(),
@@ -191,6 +201,10 @@ export function TechnicianCreateClient() {
             <div><dt>期望上门时间</dt><dd>{formatDateTime(createdOrder.expectedVisitAt)}</dd></div>
             <div className="repair-kv-wide"><dt>{WORK_ORDER_TASK_LABELS[createdOrder.orderType]}</dt><dd>{createdOrder.faultDescription}</dd></div>
           </dl>
+          <div className="created-duplicate-block">
+            <h3>疑似重复提示</h3>
+            <DuplicateHintNotice hint={createdOrder.duplicateHint} />
+          </div>
           <Link className="tech-back-link" href="/m">返回我的工作台</Link>
         </section>
       ) : null}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { DuplicateHintNotice } from "@/components/DuplicateHintNotice";
+import { createClientUuid } from "@/lib/client-uuid";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   HANDLING_METHOD_LABELS,
   HANDLING_METHODS,
@@ -92,6 +94,12 @@ export function ManualCreateClient() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [createdOrder, setCreatedOrder] = useState<PendingRepairOrder | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  function getIdempotencyKey() {
+    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = createClientUuid();
+    return idempotencyKeyRef.current;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -174,6 +182,7 @@ export function ManualCreateClient() {
   }
 
   function resetForm() {
+    idempotencyKeyRef.current = null;
     setCustomerId("");
     setStores([]);
     setStoreId("");
@@ -206,6 +215,7 @@ export function ManualCreateClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          idempotencyKey: getIdempotencyKey(),
           orderType,
           customerId,
           storeId,
@@ -255,6 +265,10 @@ export function ManualCreateClient() {
             <div><dt>期望上门时间</dt><dd>{formatDateTime(createdOrder.expectedVisitAt)}</dd></div>
             <div className="repair-kv-wide"><dt>{WORK_ORDER_TASK_LABELS[createdOrder.orderType]}</dt><dd>{createdOrder.faultDescription}</dd></div>
           </dl>
+          <div className="created-duplicate-block">
+            <h3>疑似重复提示</h3>
+            <DuplicateHintNotice hint={createdOrder.duplicateHint} />
+          </div>
         </section>
       ) : null}
 

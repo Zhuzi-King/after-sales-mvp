@@ -54,6 +54,7 @@ function makeInput(
   overrides: Record<string, unknown> = {},
 ) {
   return {
+    idempotencyKey: randomUUID(),
     orderType: "REPAIR",
     ...ids,
     contactName: "手工建单联系人",

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { UserRole, WorkOrder } from "../../generated/prisma/client";
 import { ApiError } from "../../lib/api";
@@ -9,6 +8,13 @@ import {
   type HandlingMethodCode,
   type ServiceTypeCode,
 } from "./constants";
+import { getDuplicateHintForWorkOrder } from "./duplicate-hints";
+import {
+  assertWorkOrderIdempotencyOwnership,
+  findWorkOrderByIdempotencyKey,
+  lockWorkOrderIdempotency,
+  workOrderIdempotencyKeySchema,
+} from "./idempotency";
 import { generateWorkOrderNo } from "./order-number";
 import { toExpectedVisitAtDate } from "./public-report";
 import type { TechnicianWorkOrderSummary } from "./technician-create";
@@ -100,6 +106,7 @@ const feeAmountSchema = z.preprocess(
 });
 
 export const createTechnicianWorkOrderSchema = z.object({
+  idempotencyKey: workOrderIdempotencyKeySchema,
   orderType: z.enum(["REPAIR", "INSPECTION", "INSTALLATION"]),
   serialNo: serialNoSchema,
   contactName: requiredText(50, "联系人"),
@@ -156,7 +163,7 @@ function uniqueViolationTarget(error: unknown) {
 
 type CreatedWorkOrder = WorkOrder;
 
-function toTechnicianWorkOrderSummary(order: CreatedWorkOrder): TechnicianWorkOrderSummary {
+function toTechnicianWorkOrderSummary(order: CreatedWorkOrder): Omit<TechnicianWorkOrderSummary, "duplicateHint"> {
   return {
     id: order.id,
     orderNo: order.orderNo,
@@ -189,6 +196,20 @@ function toTechnicianWorkOrderSummary(order: CreatedWorkOrder): TechnicianWorkOr
   };
 }
 
+async function loadTechnicianWorkOrderSummary(id: string): Promise<TechnicianWorkOrderSummary> {
+  const order = await getPrismaClient().workOrder.findUnique({ where: { id } });
+  if (!order) throw new ApiError(404, "WORK_ORDER_NOT_FOUND", "工单不存在");
+  const duplicateHint = await getDuplicateHintForWorkOrder({
+    id: order.id,
+    serialNoSnapshot: order.serialNoSnapshot,
+    deviceId: order.deviceId,
+  });
+  return {
+    ...toTechnicianWorkOrderSummary(order),
+    duplicateHint,
+  };
+}
+
 export async function createTechnicianWorkOrder(
   actor: TechnicianWorkOrderActor,
   input: unknown,
@@ -206,13 +227,19 @@ export async function createTechnicianWorkOrder(
   for (let attempt = 0; attempt < TECH_ORDER_NO_ATTEMPTS; attempt += 1) {
     const orderNo = generateWorkOrderNo(now);
     try {
-      const created = await prisma.$transaction(async (tx) => {
+      const workOrderId = await prisma.$transaction(async (tx) => {
         const currentUser = await tx.user.findUnique({
           where: { id: actor.id },
           select: { id: true, name: true, role: true, status: true },
         });
         if (!currentUser || currentUser.status !== "ACTIVE" || currentUser.role !== "TECHNICIAN") {
           throw new ApiError(403, "FORBIDDEN", "仅启用的维修人员可以自助创建工单");
+        }
+        await lockWorkOrderIdempotency(tx, data.idempotencyKey);
+        const existing = await findWorkOrderByIdempotencyKey(tx, data.idempotencyKey);
+        if (existing) {
+          assertWorkOrderIdempotencyOwnership(existing, { source: "TECHNICIAN_MANUAL", createdBy: currentUser.id });
+          return existing.id;
         }
         const actorName = currentUser.name.trim().slice(0, 100) || "维修人员";
 
@@ -243,7 +270,7 @@ export async function createTechnicianWorkOrder(
             orderNo,
             orderType: data.orderType,
             source: "TECHNICIAN_MANUAL",
-            idempotencyKey: randomUUID(),
+            idempotencyKey: data.idempotencyKey,
             creatorType: "USER",
             createdBy: currentUser.id,
             creatorNameSnapshot: actorName,
@@ -286,9 +313,9 @@ export async function createTechnicianWorkOrder(
             createdAt: now,
           },
         });
-        return order;
+        return order.id;
       });
-      return toTechnicianWorkOrderSummary(created);
+      return await loadTechnicianWorkOrderSummary(workOrderId);
     } catch (error) {
       const target = uniqueViolationTarget(error);
       if (target?.includes("order_no") || target?.includes("orderno")) continue;

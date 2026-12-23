@@ -5,6 +5,7 @@ import type {
   WorkOrderSourceCode,
   WorkOrderStatus,
 } from "./constants";
+import type { WorkOrderDuplicateHint } from "./duplicate-hints";
 import type { ManualWorkOrderTypeCode } from "./manual-create";
 
 export type TechnicianWorkOrderSummary = {
@@ -36,4 +37,5 @@ export type TechnicianWorkOrderSummary = {
   feeAmount: string | null;
   version: number;
   createdAt: string;
+  duplicateHint: WorkOrderDuplicateHint;
 };

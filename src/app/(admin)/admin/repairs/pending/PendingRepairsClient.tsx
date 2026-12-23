@@ -1,5 +1,6 @@
 "use client";
 
+import { DuplicateHintNotice } from "@/components/DuplicateHintNotice";
 import { useState, type FormEvent } from "react";
 import {
   HANDLING_METHOD_LABELS,
@@ -77,10 +78,6 @@ function statusLabel(status: WorkOrderStatus) {
 
 function sourceLabel(source: WorkOrderSourceCode) {
   return WORK_ORDER_SOURCE_LABELS[source] ?? source;
-}
-
-function matchReasonLabel(reason: "SAME_SERIAL_NO" | "SAME_DEVICE") {
-  return reason === "SAME_SERIAL_NO" ? "同 SN" : "同设备";
 }
 
 function formatDateTime(value: string | null) {
@@ -620,25 +617,7 @@ function RepairCard({
 
         <section className="repair-section repair-kv-wide">
           <h3>疑似重复提示</h3>
-          {order.duplicateHint.suspected ? (
-            <div className="repair-warning" data-testid="duplicate-hint">
-              <strong>疑似重复：发现 {order.duplicateHint.relatedOrders.length} 张同 SN 或同设备的未完成工单</strong>
-              <p>系统不会自动合并或删除，请客服人工核对后按权限处理。</p>
-              <ul className="repair-related-list">
-                {order.duplicateHint.relatedOrders.map((related) => (
-                  <li key={related.workOrderId}>
-                    <strong>{related.orderNo}</strong>
-                    <span>{statusLabel(related.status)}</span>
-                    <span>{sourceLabel(related.source)}</span>
-                    <span>{formatDateTime(related.createdAt)}</span>
-                    <span className="repair-related-reason">{related.matchReasons.map(matchReasonLabel).join("、")}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="repair-empty-hint">未发现同 SN 或同设备的其他未完成工单。</p>
-          )}
+          <DuplicateHintNotice hint={order.duplicateHint} />
         </section>
       </div>
 

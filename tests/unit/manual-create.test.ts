@@ -19,6 +19,7 @@ const ids = {
 
 function basePayload(overrides: Record<string, unknown> = {}) {
   return {
+    idempotencyKey: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
     orderType: "REPAIR",
     ...ids,
     contactName: "  张三  ",
@@ -39,6 +40,7 @@ describe("manual work order creation validation", () => {
   it("normalizes REPAIR payloads and fee amounts", () => {
     const parsed = createManualWorkOrderSchema.parse(basePayload());
     expect(parsed).toMatchObject({
+      idempotencyKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       orderType: "REPAIR",
       ...ids,
       contactName: "张三",
@@ -119,6 +121,8 @@ describe("manual work order creation validation", () => {
 
   it("rejects malformed or forged payloads", () => {
     expect(() => createManualWorkOrderSchema.parse(basePayload({ orderType: "UNKNOWN" }))).toThrow();
+    expect(() => createManualWorkOrderSchema.parse(basePayload({ idempotencyKey: "not-a-uuid" }))).toThrow();
+    expect(() => createManualWorkOrderSchema.parse(basePayload({ idempotencyKey: undefined }))).toThrow();
     expect(() => createManualWorkOrderSchema.parse(basePayload({ customerId: "bad-id" }))).toThrow();
     expect(() => createManualWorkOrderSchema.parse(basePayload({ storeId: "bad-id" }))).toThrow();
     expect(() => createManualWorkOrderSchema.parse(basePayload({ deviceId: "bad-id" }))).toThrow();

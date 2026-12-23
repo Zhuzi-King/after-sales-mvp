@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { workOrderIdempotencyKeySchema } from "./idempotency";
 
 export const PUBLIC_REPORT_ORDER_TYPE = "REPAIR" as const;
 export const PUBLIC_REPORT_SOURCE = "CUSTOMER_QR" as const;
@@ -94,17 +95,12 @@ const publicReportFieldShape = {
 
 export const publicReportInputSchema = z.object(publicReportFieldShape).strict();
 
-const idempotencyKeySchema = z.string()
-  .trim()
-  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "报修提交标识格式无效")
-  .transform((value) => value.toLowerCase());
-
 const uploadTokenSchema = z.string()
   .regex(/^[A-Za-z0-9_-]{43}$/, "照片上传凭据格式无效");
 
 export const publicReportSubmissionSchema = z.object({
   ...publicReportFieldShape,
-  idempotencyKey: idempotencyKeySchema,
+  idempotencyKey: workOrderIdempotencyKeySchema,
   uploadTokens: z.array(uploadTokenSchema)
     .max(PUBLIC_REPORT_MAX_PHOTO_TOKENS, `一次最多提交 ${PUBLIC_REPORT_MAX_PHOTO_TOKENS} 张照片`)
     .default([])

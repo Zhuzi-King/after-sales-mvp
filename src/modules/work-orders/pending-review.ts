@@ -7,24 +7,18 @@ import type {
   WorkOrderStatus,
 } from "./constants";
 
+import type {
+  WorkOrderDuplicateHint,
+  WorkOrderDuplicateMatchReason,
+  WorkOrderDuplicateRelatedOrder,
+} from "./duplicate-hints";
+
 export type PendingRepairSnStatus = "UNMATCHED" | "MATCHED_ACTIVE" | "MATCHED_RETIRED";
-export type PendingRepairMatchReason = "SAME_SERIAL_NO" | "SAME_DEVICE";
+export type PendingRepairMatchReason = WorkOrderDuplicateMatchReason;
 
-export type PendingRepairRelatedOrder = {
-  workOrderId: string;
-  orderNo: string;
-  status: WorkOrderStatus;
-  source: WorkOrderSourceCode;
-  createdAt: string;
-  matchReasons: PendingRepairMatchReason[];
-};
+export type PendingRepairRelatedOrder = WorkOrderDuplicateRelatedOrder;
 
-export type PendingRepairDuplicateHint = {
-  suspected: boolean;
-  sameSerialNo: boolean;
-  sameDevice: boolean;
-  relatedOrders: PendingRepairRelatedOrder[];
-};
+export type PendingRepairDuplicateHint = WorkOrderDuplicateHint;
 
 export type PendingRepairDeviceSummary = {
   id: string;

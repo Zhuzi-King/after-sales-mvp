@@ -11,6 +11,7 @@ import {
 
 function technicianPayload(overrides: Record<string, unknown> = {}) {
   return {
+    idempotencyKey: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
     orderType: "REPAIR",
     serialNo: "  t210-sn-001  ",
     contactName: "现场联系人",
@@ -30,6 +31,7 @@ function technicianPayload(overrides: Record<string, unknown> = {}) {
 describe("technician self work order schema", () => {
   it("normalizes SN, fee and optional fields for REPAIR", () => {
     expect(createTechnicianWorkOrderSchema.parse(technicianPayload())).toMatchObject({
+      idempotencyKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       orderType: "REPAIR",
       serialNo: "T210-SN-001",
       priority: "HIGH",
@@ -131,6 +133,8 @@ describe("technician self work order schema", () => {
     }
     expect(() => createTechnicianWorkOrderSchema.parse(technicianPayload({ serialNo: "   " }))).toThrow();
     expect(() => createTechnicianWorkOrderSchema.parse(technicianPayload({ serialNo: "SN 001" }))).toThrow();
+    expect(() => createTechnicianWorkOrderSchema.parse(technicianPayload({ idempotencyKey: "bad-key" }))).toThrow();
+    expect(() => createTechnicianWorkOrderSchema.parse(technicianPayload({ idempotencyKey: undefined }))).toThrow();
   });
 });
 

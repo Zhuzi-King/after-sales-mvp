@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, UserRole } from "../../generated/prisma/client";
 import { ApiError } from "../../lib/api";
@@ -9,6 +8,12 @@ import {
   type HandlingMethodCode,
   type ServiceTypeCode,
 } from "./constants";
+import {
+  assertWorkOrderIdempotencyOwnership,
+  findWorkOrderByIdempotencyKey,
+  lockWorkOrderIdempotency,
+  workOrderIdempotencyKeySchema,
+} from "./idempotency";
 import { generateWorkOrderNo } from "./order-number";
 import { getPendingRepairOrder } from "./pending-review-service";
 import type { PendingRepairOrder } from "./pending-review";
@@ -93,6 +98,7 @@ const feeAmountSchema = z.preprocess(
 });
 
 export const createManualWorkOrderSchema = z.object({
+  idempotencyKey: workOrderIdempotencyKeySchema,
   orderType: z.enum(["REPAIR", "INSPECTION", "INSTALLATION"]),
   customerId: z.uuid(),
   storeId: z.uuid(),
@@ -214,13 +220,19 @@ export async function createManualWorkOrder(
     const orderNo = generateWorkOrderNo(now);
     try {
       const workOrderId = await prisma.$transaction(async (tx) => {
+        await lockWorkOrderIdempotency(tx, data.idempotencyKey);
+        const existing = await findWorkOrderByIdempotencyKey(tx, data.idempotencyKey);
+        if (existing) {
+          assertWorkOrderIdempotencyOwnership(existing, { source: "SERVICE_MANUAL", createdBy: actor.id });
+          return existing.id;
+        }
         const { customer, store, device } = await loadArchiveForManualCreate(tx, data);
         const order = await tx.workOrder.create({
           data: {
             orderNo,
             orderType: data.orderType,
             source: "SERVICE_MANUAL",
-            idempotencyKey: randomUUID(),
+            idempotencyKey: data.idempotencyKey,
             creatorType: "USER",
             createdBy: actor.id,
             creatorNameSnapshot: creatorName,

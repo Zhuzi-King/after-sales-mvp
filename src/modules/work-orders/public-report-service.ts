@@ -3,6 +3,11 @@ import { ApiError } from "../../lib/api";
 import { getPrismaClient } from "../../lib/prisma";
 import { getPublicUploadConfig } from "../attachments/public-upload-config";
 import { hashUploadToken } from "../attachments/public-upload-security";
+import {
+  assertWorkOrderIdempotencyOwnership,
+  findWorkOrderByIdempotencyKey,
+  lockWorkOrderIdempotency,
+} from "./idempotency";
 import { generateWorkOrderNo } from "./order-number";
 import {
   normalizeSerialNoForMatch,
@@ -28,11 +33,10 @@ function uniqueViolationTarget(error: unknown) {
 }
 
 async function findExistingOrder(idempotencyKey: string) {
-  const existing = await getPrismaClient().workOrder.findUnique({
-    where: { idempotencyKey },
-    select: { id: true, orderNo: true },
-  });
-  return existing ? { workOrderId: existing.id, orderNo: existing.orderNo, created: false } : null;
+  const existing = await findWorkOrderByIdempotencyKey(getPrismaClient(), idempotencyKey);
+  if (!existing) return null;
+  assertWorkOrderIdempotencyOwnership(existing, { source: "CUSTOMER_QR", createdBy: null });
+  return { workOrderId: existing.id, orderNo: existing.orderNo, created: false };
 }
 
 async function createOrderOnce(
@@ -41,14 +45,11 @@ async function createOrderOnce(
   orderNo: string,
   now: Date,
 ): Promise<CreatePublicRepairOrderResult> {
-  const lockKey = `after-sales-mvp:work-order-idempotency:${data.idempotencyKey}`;
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0::bigint)) IS NULL AS locked`;
+  await lockWorkOrderIdempotency(tx, data.idempotencyKey);
 
-  const existing = await tx.workOrder.findUnique({
-    where: { idempotencyKey: data.idempotencyKey },
-    select: { id: true, orderNo: true },
-  });
+  const existing = await findWorkOrderByIdempotencyKey(tx, data.idempotencyKey);
   if (existing) {
+    assertWorkOrderIdempotencyOwnership(existing, { source: "CUSTOMER_QR", createdBy: null });
     return { workOrderId: existing.id, orderNo: existing.orderNo, created: false };
   }
 

@@ -76,6 +76,7 @@ async function createBase(actorId: string, suffix: string) {
 
 function makeInput(serialNo: string, overrides: Record<string, unknown> = {}) {
   return {
+    idempotencyKey: randomUUID(),
     orderType: "REPAIR",
     serialNo,
     contactName: "现场联系人",

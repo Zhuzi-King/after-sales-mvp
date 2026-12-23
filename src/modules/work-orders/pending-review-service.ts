@@ -2,12 +2,10 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client";
 import { getPrismaClient } from "../../lib/prisma";
 import { WORK_ORDER_STATUSES, type WorkOrderSourceCode, type WorkOrderStatus } from "./constants";
+import { loadDuplicateHints, duplicateHintFor } from "./duplicate-hints";
 import type {
-  PendingRepairDuplicateHint,
   PendingRepairListResult,
-  PendingRepairMatchReason,
   PendingRepairOrder,
-  PendingRepairRelatedOrder,
   PendingRepairSnapshotChecks,
 } from "./pending-review";
 import { normalizeSerialNoForMatch } from "./public-report";
@@ -64,16 +62,6 @@ function nextDayStartUtc(date: string) {
   return new Date(start.getTime() + 24 * 60 * 60 * 1000);
 }
 
-type RawRelatedOrder = {
-  id: string;
-  order_no: string;
-  status: WorkOrderStatus;
-  source: WorkOrderSourceCode;
-  device_id: string | null;
-  normalized_serial: string;
-  created_at: Date;
-};
-
 const pendingOrderInclude = {
   device: {
     select: {
@@ -110,57 +98,6 @@ type PendingOrderRow = Prisma.WorkOrderGetPayload<{
   include: typeof pendingOrderInclude;
 }>;
 
-async function loadDuplicateHints(orders: Array<{ id: string; serialNoSnapshot: string; deviceId: string | null }>) {
-  const hints = new Map<string, PendingRepairRelatedOrder[]>();
-  if (orders.length === 0) return hints;
-
-  const normalizedSerials = [...new Set(orders.map((order) => normalizeSerialNoForMatch(order.serialNoSnapshot)))];
-  const deviceIds = [...new Set(orders.map((order) => order.deviceId).filter((id): id is string => id !== null))];
-  const prisma = getPrismaClient();
-  const candidates = deviceIds.length > 0
-    ? await prisma.$queryRaw<RawRelatedOrder[]>`
-      SELECT id, order_no, status, source, device_id, created_at,
-             upper(btrim(serial_no_snapshot)) AS normalized_serial
-      FROM work_orders
-      WHERE status NOT IN ('COMPLETED', 'CANCELLED')
-        AND (
-          upper(btrim(serial_no_snapshot)) = ANY(${normalizedSerials}::text[])
-          OR device_id = ANY(${deviceIds}::uuid[])
-        )
-    `
-    : await prisma.$queryRaw<RawRelatedOrder[]>`
-      SELECT id, order_no, status, source, device_id, created_at,
-             upper(btrim(serial_no_snapshot)) AS normalized_serial
-      FROM work_orders
-      WHERE status NOT IN ('COMPLETED', 'CANCELLED')
-        AND upper(btrim(serial_no_snapshot)) = ANY(${normalizedSerials}::text[])
-    `;
-
-  for (const order of orders) {
-    const normalizedSerialNo = normalizeSerialNoForMatch(order.serialNoSnapshot);
-    const relatedOrders = candidates
-      .filter((candidate) => candidate.id !== order.id)
-      .map((candidate) => {
-        const matchReasons: PendingRepairMatchReason[] = [];
-        if (candidate.normalized_serial === normalizedSerialNo) matchReasons.push("SAME_SERIAL_NO");
-        if (order.deviceId !== null && candidate.device_id === order.deviceId) matchReasons.push("SAME_DEVICE");
-        return { candidate, matchReasons };
-      })
-      .filter(({ matchReasons }) => matchReasons.length > 0)
-      .map(({ candidate, matchReasons }) => ({
-        workOrderId: candidate.id,
-        orderNo: candidate.order_no,
-        status: candidate.status,
-        source: candidate.source,
-        createdAt: candidate.created_at.toISOString(),
-        matchReasons,
-      }))
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || left.orderNo.localeCompare(right.orderNo));
-    hints.set(order.id, relatedOrders);
-  }
-  return hints;
-}
-
 function snapshotChecksFor(order: PendingOrderRow): PendingRepairSnapshotChecks | null {
   const device = order.device;
   if (!device) return null;
@@ -172,16 +109,7 @@ function snapshotChecksFor(order: PendingOrderRow): PendingRepairSnapshotChecks 
   };
 }
 
-function duplicateHintFor(relatedOrders: PendingRepairRelatedOrder[]): PendingRepairDuplicateHint {
-  return {
-    suspected: relatedOrders.length > 0,
-    sameSerialNo: relatedOrders.some((order) => order.matchReasons.includes("SAME_SERIAL_NO")),
-    sameDevice: relatedOrders.some((order) => order.matchReasons.includes("SAME_DEVICE")),
-    relatedOrders,
-  };
-}
-
-function toPendingRepairOrder(order: PendingOrderRow, relatedOrders: PendingRepairRelatedOrder[]): PendingRepairOrder {
+function toPendingRepairOrder(order: PendingOrderRow, relatedOrders: Parameters<typeof duplicateHintFor>[0]): PendingRepairOrder {
   const device = order.device;
   const snStatus = device ? (device.status === "ACTIVE" ? "MATCHED_ACTIVE" : "MATCHED_RETIRED") : "UNMATCHED";
   return {
