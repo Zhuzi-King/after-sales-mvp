@@ -21,7 +21,9 @@ export function LoginForm() {
     });
     setPending(false);
     if (result?.error) {
-      setError("登录名或密码错误，或账号已停用");
+      setError(result.code === "rate_limited"
+        ? "登录失败次数过多，请稍后重试"
+        : "登录名或密码错误，或账号已停用");
       return;
     }
     router.replace("/");

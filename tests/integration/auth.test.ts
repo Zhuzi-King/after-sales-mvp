@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getSessionUser, hashPassword, invalidateUserSessions, verifyCredentials } from "../../src/modules/auth/service";
+import { LOGIN_FAILURE_WINDOW_MS, loginAttemptKey, LoginThrottledError } from "../../src/modules/auth/login-throttle";
 import { changeOwnPassword } from "../../src/modules/users/service";
 
 const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -27,6 +28,7 @@ describe("authentication service", () => {
   });
   afterEach(async () => {
     await client.query("DELETE FROM users WHERE username LIKE 'auth-integration-%'");
+    await client.query("DELETE FROM login_attempts");
   });
   afterAll(async () => { await client.end(); });
 
@@ -40,6 +42,63 @@ describe("authentication service", () => {
   it("rejects an incorrect password", async () => {
     const { username } = await createAuthUser();
     expect(await verifyCredentials({ username, password: `${password}-wrong` })).toBeNull();
+  });
+
+  it("throttles repeated failures with backoff and resets after a successful login", async () => {
+    const { id, username } = await createAuthUser();
+    const startedAt = new Date("2026-12-23T01:00:00.000Z");
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(await verifyCredentials({ username, password: `${password}-wrong` }, startedAt)).toBeNull();
+    }
+    const keyHash = loginAttemptKey(username);
+    let result = await client.query(
+      "SELECT failed_attempts, locked_until FROM login_attempts WHERE key_hash = $1",
+      [keyHash],
+    );
+    expect(result.rows[0].failed_attempts).toBe(5);
+    expect(result.rows[0].locked_until.getTime()).toBe(startedAt.getTime() + 60_000);
+
+    await expect(verifyCredentials({ username, password }, new Date(startedAt.getTime() + 30_000)))
+      .rejects.toBeInstanceOf(LoginThrottledError);
+    result = await client.query(
+      "SELECT failed_attempts FROM login_attempts WHERE key_hash = $1",
+      [keyHash],
+    );
+    expect(result.rows[0].failed_attempts).toBe(5);
+
+    const afterFirstLock = new Date(startedAt.getTime() + 61_000);
+    expect(await verifyCredentials({ username, password: `${password}-wrong` }, afterFirstLock)).toBeNull();
+    result = await client.query(
+      "SELECT failed_attempts, locked_until FROM login_attempts WHERE key_hash = $1",
+      [keyHash],
+    );
+    expect(result.rows[0].failed_attempts).toBe(6);
+    expect(result.rows[0].locked_until.getTime()).toBe(afterFirstLock.getTime() + 120_000);
+
+    const afterSecondLock = new Date(afterFirstLock.getTime() + 121_000);
+    const loggedIn = await verifyCredentials({ username, password }, afterSecondLock);
+    expect(loggedIn?.id).toBe(id);
+    expect(loggedIn?.lastLoginAt?.getTime()).toBe(afterSecondLock.getTime());
+    const remaining = await client.query(
+      "SELECT count(*)::int AS count FROM login_attempts WHERE key_hash = $1",
+      [keyHash],
+    );
+    expect(remaining.rows[0].count).toBe(0);
+  });
+
+  it("forgets accumulated failures after the inactivity window", async () => {
+    const { username } = await createAuthUser();
+    const startedAt = new Date("2026-12-23T02:00:00.000Z");
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      expect(await verifyCredentials({ username, password: `${password}-wrong` }, startedAt)).toBeNull();
+    }
+    const later = new Date(startedAt.getTime() + LOGIN_FAILURE_WINDOW_MS + 1);
+    expect(await verifyCredentials({ username, password: `${password}-wrong` }, later)).toBeNull();
+    const result = await client.query(
+      "SELECT failed_attempts, locked_until FROM login_attempts WHERE key_hash = $1",
+      [loginAttemptKey(username)],
+    );
+    expect(result.rows[0]).toEqual({ failed_attempts: 1, locked_until: null });
   });
 
   it("rejects disabled accounts", async () => {

@@ -57,3 +57,15 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@map("audit_logs")
 }
+
+model LoginAttempt {
+  keyHash        String    @id @map("key_hash")
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until")
+  lastFailedAt   DateTime  @map("last_failed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([updatedAt])
+  @@map("login_attempts")
+}

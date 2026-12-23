@@ -1,7 +1,12 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { UserRole } from "./generated/prisma/enums";
+import { LOGIN_RATE_LIMITED_CODE, LoginThrottledError } from "./modules/auth/login-throttle";
 import { invalidateUserSessions, verifyCredentials } from "./modules/auth/service";
+
+class RateLimitedSignInError extends CredentialsSignin {
+  code = LOGIN_RATE_LIMITED_CODE;
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.AUTH_SECRET,
@@ -19,7 +24,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         username: { label: "登录名", type: "text" },
         password: { label: "密码", type: "password" },
       },
-      authorize: (credentials) => verifyCredentials(credentials),
+      authorize: async (credentials) => {
+        try {
+          return await verifyCredentials(credentials);
+        } catch (error) {
+          if (error instanceof LoginThrottledError) {
+            throw new RateLimitedSignInError();
+          }
+          throw error;
+        }
+      },
     }),
   ],
   callbacks: {
