@@ -58,6 +58,84 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+enum CustomerStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum StoreStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum DeviceStatus {
+  ACTIVE
+  RETIRED
+}
+
+model Customer {
+  id           String         @id @default(uuid()) @db.Uuid
+  customerCode String         @unique @map("customer_code")
+  name         String
+  contactName  String?        @map("contact_name")
+  contactPhone String?        @map("contact_phone")
+  status       CustomerStatus @default(ACTIVE)
+  notes        String?
+  stores       Store[]
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([name])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+model Store {
+  id           String      @id @default(uuid()) @db.Uuid
+  customerId   String      @map("customer_id") @db.Uuid
+  customer     Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  storeCode    String      @unique @map("store_code")
+  name         String
+  address      String
+  contactName  String?     @map("contact_name")
+  contactPhone String?     @map("contact_phone")
+  status       StoreStatus @default(ACTIVE)
+  devices      Device[]
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@index([status])
+  @@index([customerId, status])
+  @@index([name])
+  @@map("stores")
+}
+
+model Device {
+  id            String       @id @default(uuid()) @db.Uuid
+  storeId       String       @map("store_id") @db.Uuid
+  store         Store        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  deviceCode    String       @unique @map("device_code")
+  serialNo      String       @unique @map("serial_no")
+  brand         String?
+  productSeries String       @map("product_series")
+  model         String?
+  installedAt   DateTime?    @map("installed_at") @db.Date
+  warrantyStart DateTime?    @map("warranty_start") @db.Date
+  warrantyEnd   DateTime?    @map("warranty_end") @db.Date
+  status        DeviceStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@index([storeId])
+  @@index([status])
+  @@index([storeId, status])
+  @@index([productSeries])
+  @@index([createdAt])
+  @@map("devices")
+}
+
 model LoginAttempt {
   keyHash        String    @id @map("key_hash")
   failedAttempts Int       @default(0) @map("failed_attempts")
