@@ -9,7 +9,7 @@ export default async function MobilePlannedPage({ params }: Context) {
   await requireMobilePage();
   const { section } = await params;
   const page = getMobilePage(`/m/${section.join("/")}`);
-  if (!page) notFound();
+  if (!page || page.plannedTask === null) notFound();
 
   return <PlannedPage label={page.label} description={page.description} task={page.plannedTask} />;
 }

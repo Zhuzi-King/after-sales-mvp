@@ -197,7 +197,7 @@ export type MobilePage = {
   href: string;
   label: string;
   description: string;
-  plannedTask: string;
+  plannedTask: string | null;
 };
 
 export const MOBILE_PAGES: MobilePage[] = [
@@ -217,7 +217,7 @@ export const MOBILE_PAGES: MobilePage[] = [
     href: "/m/work-orders/new",
     label: "自助建单",
     description: "维修、巡检、安装三类移动建单并自动指派本人",
-    plannedTask: "T2.10",
+    plannedTask: null,
   },
   {
     href: "/m/tasks/accept",

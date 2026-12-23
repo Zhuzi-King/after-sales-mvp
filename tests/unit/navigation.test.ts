@@ -96,8 +96,13 @@ describe("technician mobile navigation", () => {
     }
     for (const section of MOBILE_DASHBOARD_SECTIONS) {
       expect(section.items.length).toBeGreaterThan(0);
-      for (const item of section.items) expect(getMobilePage(item.href)?.plannedTask).toBeTruthy();
+      for (const item of section.items) {
+        const page = getMobilePage(item.href);
+        expect(page).not.toBeNull();
+        expect(page?.plannedTask === null || Boolean(page?.plannedTask)).toBe(true);
+      }
     }
+    expect(getMobilePage("/m/work-orders/new")?.plannedTask).toBeNull();
     expect(getMobilePage("/admin/users")).toBeNull();
   });
 });

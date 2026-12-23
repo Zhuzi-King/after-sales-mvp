@@ -47,6 +47,13 @@ export function assertManualWorkOrderCreator(user: PolicyUser) {
   }
 }
 
+export function assertTechnicianSelfWorkOrderCreator(user: PolicyUser) {
+  assertPermission(user, "work-orders:create");
+  if (user.role !== "TECHNICIAN") {
+    throw new ApiError(403, "FORBIDDEN", "仅维修人员可以使用移动自助建单");
+  }
+}
+
 export function assertWorkOrderStatus(
   status: WorkOrderStatus,
   allowedStatuses: readonly WorkOrderStatus[],
