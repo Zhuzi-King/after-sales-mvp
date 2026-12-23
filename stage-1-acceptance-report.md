@@ -3,7 +3,7 @@
 - 日期：2026-12-23
 - 基线提交：`08e4551 feat: throttle failed login attempts`
 - 范围：T1.8a 四角色种子、T1.8b HTTPS 验收、T1.8c 空库恢复与阶段门禁
-- 状态：实现与本地/远程验证完成；T1.8 代码尚未提交推送，当前改动的 GitHub Actions 结果待推送后确认
+- 状态：实现与本地/远程验证完成；T1.8 已提交推送（`f063874`），GitHub Actions `CI` 运行 `51257276808` 成功
 - 说明：本次未修改冻结的需求基线、技术架构、`development-task-breakdown.md` 任务记录和 `project-handoff-deepseek.md` 交接文档
 
 ## 1. T1.8a 四角色种子
@@ -126,10 +126,11 @@ sudo bash scripts/restore-drill.sh
 - 容器：`app`（healthy）、`https`（Up）、`postgres`（healthy）、`localstack`（healthy）。
 - HTTPS `/api/health/ready` 返回 200。
 - 导航与越权结果见 T1.8b 章节；空库迁移与恢复见 3.1 章节。
+- GitHub Actions：`CI` 工作流在提交 `f063874` 上运行 `51257276808`，结论 `success`；包含 PostgreSQL 服务、Prisma generate/validate/migrate deploy、lint、typecheck、unit、integration 和 build。
 
 ## 4. 待办与未关闭项
 
-1. **T1.8 提交与 CI：** T1.8 改动尚未 `git add/commit/push`；推送后需确认 GitHub Actions 在 PostgreSQL 服务上完整执行生成、迁移、lint、类型、单测、集成和构建。当前不能宣称 T1.8 改动的 CI 已通过；`08e4551` 之前的 CI 结果不自动覆盖新提交。
+1. **T1.8 提交与 CI：** 已关闭。T1.8 提交 `f063874` 已推送至 `origin/main`，GitHub Actions 运行 `51257276808` 成功。
 2. **HTTPS 浏览器信任：** 自签名证书未导入测试机信任库；如需 Edge/应用内浏览器直接进行 HTTPS 图形验收，需先人工确认信任该证书或部署受信任证书。
 3. **主分支自动部署测试环境：** 当前测试环境仍为受控手动部署；测试服务器位于内网，GitHub 托管 runner 无法直接访问，需用户决定采用自托管 runner 或其他受控部署方案后再配置。
 4. **冻结文档更新：** 本报告未改动冻结文档；如需把 T1.8 执行记录同步到任务记录和交接文档，需用户明确授权。
