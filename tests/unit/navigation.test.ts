@@ -82,6 +82,7 @@ describe("role-based navigation", () => {
     expect(getVisibleBackendItem("WAREHOUSE", "/admin/customers")).toBeNull();
     expect(getVisibleBackendItem("WAREHOUSE", "/admin/devices")).toBeNull();
     expect(getVisibleBackendItem("CUSTOMER_SERVICE", "/admin/devices")?.plannedTask).toBeNull();
+    expect(getVisibleBackendItem("CUSTOMER_SERVICE", "/admin/work-orders")?.plannedTask).toBeNull();
     expect(getVisibleBackendItem("WAREHOUSE", "/admin/inventory/ledger")?.label).toBe("库存流水");
   });
 });

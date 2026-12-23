@@ -75,7 +75,7 @@ const BACKEND_GROUPS: NavigationGroup[] = [
         label: "工单列表",
         description: "三类工单的筛选、分页与角色数据范围",
         permission: "work-orders:read",
-        plannedTask: "T3.1",
+        plannedTask: null,
       },
       {
         href: "/admin/reports",

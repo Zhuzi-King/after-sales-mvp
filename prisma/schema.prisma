@@ -316,6 +316,11 @@ model WorkOrder {
   @@index([serialNoSnapshot])
   @@index([assigneeId, status])
   @@index([createdAt])
+  @@index([orderType, createdAt])
+  @@index([source, createdAt])
+  @@index([assigneeId, createdAt])
+  @@index([storeId, createdAt])
+  @@index([priority, createdAt])
   @@map("work_orders")
 }
 
@@ -338,6 +343,7 @@ model WorkOrderEvent {
 
   @@index([workOrderId, createdAt])
   @@index([actorId, createdAt])
+  @@index([toAssigneeId, workOrderId])
   @@map("work_order_events")
 }
 
