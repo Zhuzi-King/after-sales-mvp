@@ -16,3 +16,4 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-x64-msvc@16.5.3'
   - eslint-config-next@16.5.3
   - next@16.5.3
+  - '@aws-sdk/client-s3@3.1196.0'

@@ -14,6 +14,10 @@ const envSchema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
+  PUBLIC_UPLOAD_MAX_FILES: z.coerce.number().int().min(1).max(20).default(5),
+  PUBLIC_UPLOAD_MAX_BYTES: z.coerce.number().int().min(1024).max(25 * 1024 * 1024).default(8 * 1024 * 1024),
+  PUBLIC_UPLOAD_RATE_WINDOW_SECONDS: z.coerce.number().int().min(1).max(86400).default(600),
+  PUBLIC_UPLOAD_RATE_MAX_REQUESTS: z.coerce.number().int().min(1).max(10000).default(20),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

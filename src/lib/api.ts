@@ -8,6 +8,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -26,10 +27,17 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-function errorResponse(status: number, code: string, message: string, requestId: string, details?: unknown) {
+function errorResponse(
+  status: number,
+  code: string,
+  message: string,
+  requestId: string,
+  details?: unknown,
+  headers?: Record<string, string>,
+) {
   return Response.json(
     { error: { code, message, requestId, ...(details ? { details } : {}) } },
-    { status, headers: { "x-request-id": requestId } },
+    { status, headers: { "x-request-id": requestId, ...headers } },
   );
 }
 
@@ -56,7 +64,7 @@ export function withApiLogging<Context = unknown>(
       const durationMs = Math.round(performance.now() - startedAt);
       if (error instanceof ApiError) {
         log.warn({ status: error.status, code: error.code, durationMs }, "request rejected");
-        return errorResponse(error.status, error.code, error.message, requestId);
+        return errorResponse(error.status, error.code, error.message, requestId, undefined, error.headers);
       }
       if (error instanceof ZodError) {
         log.warn({ status: 400, durationMs }, "request validation failed");

@@ -1057,6 +1057,63 @@ h2 {
   color: var(--muted);
 }
 
+.report-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.report-photo-upload {
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-photo-upload:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.report-photo-upload:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.report-upload-message {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.report-upload-message.is-error {
+  border: 1px solid #e3c2bd;
+  background: #fdf3f1;
+  color: var(--danger);
+}
+
+.report-upload-message.is-success {
+  border: 1px solid #c7dfd4;
+  background: var(--accent-soft);
+  color: #245d49;
+}
+
+.report-upload-list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
 .report-stage-note {
   grid-column: 1 / -1;
   margin: 0;

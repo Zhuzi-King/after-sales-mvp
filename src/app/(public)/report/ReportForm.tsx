@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useState, type ChangeEvent } from "react";
+import { useActionState, useRef, useState, type ChangeEvent } from "react";
+import {
+  formatBytes,
+  validatePublicPhotoSelection,
+  type PublicUploadLimits,
+  type PublicUploadResponse,
+  type PublicUploadResponseItem,
+} from "@/modules/attachments/public-upload";
 import type { PublicReportFormField } from "@/modules/work-orders/public-report";
 import { validatePublicReport } from "./actions";
 import { INITIAL_PUBLIC_REPORT_FORM_STATE } from "./form-state";
@@ -18,15 +25,86 @@ const INITIAL_VALUES: ReportFormValues = {
   expectedVisitAt: "",
 };
 
-export function ReportForm() {
+function photoTypeLabel(mimeType: string) {
+  if (mimeType === "image/jpeg") return "JPEG";
+  if (mimeType === "image/png") return "PNG";
+  if (mimeType === "image/webp") return "WebP";
+  return mimeType;
+}
+
+export function ReportForm({ photoLimits }: { photoLimits: PublicUploadLimits }) {
   const [state, formAction, pending] = useActionState(validatePublicReport, INITIAL_PUBLIC_REPORT_FORM_STATE);
   const [values, setValues] = useState<ReportFormValues>(INITIAL_VALUES);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadedPhotos, setUploadedPhotos] = useState<PublicUploadResponseItem[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const errors = state.fieldErrors;
+  const selectionError = selectedFiles.length > 0 ? validatePublicPhotoSelection(selectedFiles, photoLimits) : null;
 
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     const field = event.target.name as PublicReportFormField;
     const value = event.target.value;
     setValues((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    setSelectedFiles(Array.from(event.target.files ?? []));
+    setUploadedPhotos([]);
+    setUploadError(null);
+    setUploadMessage(null);
+  }
+
+  async function handleUpload() {
+    const validationError = validatePublicPhotoSelection(selectedFiles, photoLimits);
+    if (validationError) {
+      setUploadError(validationError);
+      return;
+    }
+    setUploading(true);
+    setUploadError(null);
+    setUploadMessage(null);
+    try {
+      const body = new FormData();
+      for (const file of selectedFiles) {
+        body.append("photos", file);
+      }
+      const response = await fetch("/api/v1/public/report/attachments", { method: "POST", body });
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok) {
+        const serverMessage = typeof payload === "object" && payload !== null
+          && "error" in payload && typeof payload.error === "object" && payload.error !== null
+          && "message" in payload.error && typeof payload.error.message === "string"
+          ? payload.error.message
+          : null;
+        throw new Error(serverMessage ?? "照片上传失败，请稍后重试。");
+      }
+      const result = payload as PublicUploadResponse | null;
+      if (!result || !Array.isArray(result.uploads)) {
+        throw new Error("照片上传响应格式异常，请稍后重试。");
+      }
+      setUploadedPhotos(result.uploads);
+      setSelectedFiles([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setUploadMessage(`已上传 ${result.uploads.length} 张照片到私有暂存区，尚未生成报修单；正式建单时再绑定。`);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        setUploadError("网络异常，照片上传失败，请稍后重试。");
+      } else if (error instanceof Error) {
+        setUploadError(error.message);
+      } else {
+        setUploadError("照片上传失败，请稍后重试。");
+      }
+    } finally {
+      setUploading(false);
+    }
   }
 
   return (
@@ -174,20 +252,48 @@ export function ReportForm() {
       <fieldset className="report-photo-field report-field-wide">
         <legend>现场照片<span className="report-optional">（可选）</span></legend>
         <input
-          name="photos"
+          ref={fileInputRef}
+          id="report-photos"
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
-          disabled
+          onChange={handlePhotoChange}
           aria-describedby="report-photo-hint"
         />
         <span className="report-field-hint" id="report-photo-hint">
-          照片为可选项。公开附件上传将在任务 T2.4 接入，本阶段暂不支持选择文件，也不影响提交校验。
+          支持 JPEG、PNG、WebP，最多 {photoLimits.maxFiles} 张，单张不超过 {formatBytes(photoLimits.maxFileBytes)}。上传后会校验真实文件内容，照片仅进入私有暂存区，不提供公开链接。
         </span>
+        {selectionError ? (
+          <span className="report-field-error" role="alert">{selectionError}</span>
+        ) : null}
+        <div className="report-photo-actions">
+          <button
+            className="report-photo-upload"
+            type="button"
+            onClick={handleUpload}
+            disabled={uploading || selectedFiles.length === 0 || Boolean(selectionError)}
+          >
+            {uploading ? "上传中..." : "上传所选照片"}
+          </button>
+          {selectedFiles.length > 0 && !selectionError ? (
+            <span className="report-field-hint">已选择 {selectedFiles.length} 张，点击上传后才会发送；不上传也可以继续校验表单。</span>
+          ) : null}
+        </div>
+        {uploadError ? <p className="report-upload-message is-error" role="alert">{uploadError}</p> : null}
+        {uploadMessage ? <p className="report-upload-message is-success" role="status">{uploadMessage}</p> : null}
+        {uploadedPhotos.length > 0 ? (
+          <ul className="report-upload-list" aria-label="已上传的现场照片">
+            {uploadedPhotos.map((photo, index) => (
+              <li key={index}>
+                {photo.originalName}（{photoTypeLabel(photo.mimeType)}，{formatBytes(photo.sizeBytes)}）
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </fieldset>
 
       <p className="report-stage-note">
-        当前阶段会校验表单信息，暂不生成报修单；正式匿名建单与提交将在后续任务接入。
+        当前阶段支持将现场照片上传到私有存储暂存，并校验表单信息；正式匿名建单、照片绑定与提交将在后续任务接入，本页目前不会生成报修单。
       </p>
 
       {state.message ? (

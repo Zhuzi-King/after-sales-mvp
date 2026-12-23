@@ -147,3 +147,34 @@ model LoginAttempt {
   @@index([updatedAt])
   @@map("login_attempts")
 }
+
+enum PublicAttachmentUploadStatus {
+  STAGED
+  CONSUMED
+}
+
+model PublicAttachmentUpload {
+  id           String                       @id @default(uuid()) @db.Uuid
+  tokenHash    String                       @unique @map("token_hash")
+  storageKey   String                       @unique @map("storage_key")
+  originalName String                       @map("original_name")
+  mimeType     String                       @map("mime_type")
+  sizeBytes    Int                          @map("size_bytes")
+  status       PublicAttachmentUploadStatus @default(STAGED)
+  expiresAt    DateTime                     @map("expires_at")
+  consumedAt   DateTime?                    @map("consumed_at")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+
+  @@index([status, expiresAt])
+  @@index([createdAt])
+  @@map("public_attachment_uploads")
+}
+
+model PublicUploadRateLimit {
+  keyHash         String   @id @map("key_hash")
+  windowStartedAt DateTime @map("window_started_at")
+  requestCount    Int      @default(0) @map("request_count")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("public_upload_rate_limits")
+}
