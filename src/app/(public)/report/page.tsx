@@ -1,29 +1,33 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ReportForm } from "./ReportForm";
 
 export const metadata: Metadata = {
   title: "设备报修",
+  description: "商超自助收银机公开报修入口",
 };
 
 export default function PublicReportPage() {
   return (
-    <section className="public-panel">
+    <section className="public-panel public-report-panel">
       <span className="eyebrow">客户通用报修入口</span>
       <h1>自助收银机设备报修</h1>
-      <p className="public-lead">此页面是公司通用二维码可使用的公开入口布局。当前仅完成基础页面，尚未开放报修提交。</p>
-      <div className="public-status">
-        <strong>公开表单将在任务 T2.3 开放</strong>
-        <p>后续需要填写联系人、电话、门店、服务地址、设备 SN 和故障描述，可补充图片；工单类型由系统固定为维修。</p>
-      </div>
+      <p className="public-lead">
+        请填写现场联系人、门店与服务地址、设备 SN 和故障描述。带 <span className="report-required" aria-hidden="true">*</span> 的项目为必填，产品系列、期望上门时间和现场照片为可选。
+      </p>
+      <ReportForm />
       <div className="public-info-box">
-        <h2>报修前可先准备</h2>
+        <h2>填写说明</h2>
         <ul className="public-check-list">
-          <li>现场联系人和联系电话</li>
-          <li>门店名称与服务地址</li>
-          <li>设备机身或标签上的序列号 SN</li>
-          <li>故障现象说明，以及可选的现场照片</li>
+          <li>设备 SN 请以设备机身或标签上的原文为准，不需要注册设备档案。</li>
+          <li>门店名称和服务地址用于售后人员联系与安排上门，请尽量填写完整。</li>
+          <li>提交前可先拍照留存故障现象；公开照片上传将在后续接入。</li>
         </ul>
       </div>
-      <p className="public-hint">本页面不查询历史工单、设备档案、费用或内部记录，也不会自动创建客户、门店或设备档案。</p>
+      <p className="public-hint">
+        本页面不查询历史工单、设备档案、内部费用或保修结论，也不会自动创建或修改客户、门店和设备档案。
+        <Link className="public-inline-link" href="/report/qr">查看/打印公司通用报修二维码</Link>
+      </p>
     </section>
   );
 }
