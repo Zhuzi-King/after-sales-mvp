@@ -40,6 +40,13 @@ export function assertWorkOrderReadAccess(
   return access;
 }
 
+export function assertManualWorkOrderCreator(user: PolicyUser) {
+  assertPermission(user, "work-orders:create");
+  if (user.role !== "ADMIN" && user.role !== "CUSTOMER_SERVICE") {
+    throw new ApiError(403, "FORBIDDEN", "仅客服或管理员可以手工创建工单");
+  }
+}
+
 export function assertWorkOrderStatus(
   status: WorkOrderStatus,
   allowedStatuses: readonly WorkOrderStatus[],

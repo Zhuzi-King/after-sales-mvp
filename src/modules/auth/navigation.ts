@@ -49,7 +49,7 @@ const BACKEND_GROUPS: NavigationGroup[] = [
         label: "手工创建工单",
         description: "客服或管理员创建维修、巡检、安装工单",
         permission: "work-orders:create",
-        plannedTask: "T2.8",
+        plannedTask: null,
       },
       {
         href: "/admin/customers",

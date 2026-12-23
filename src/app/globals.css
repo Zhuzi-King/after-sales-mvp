@@ -1650,6 +1650,54 @@ h2 {
   background: #f3e7e4;
 }
 
+.manual-page {
+  display: grid;
+  gap: 18px;
+}
+
+.manual-form-card,
+.manual-created-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.manual-created-card {
+  display: grid;
+  gap: 12px;
+  border-color: #cfe3da;
+  background: #f0f8f5;
+}
+
+.manual-form-card h2,
+.manual-created-card h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.manual-form-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.manual-device-summary {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #cfe3da;
+  border-radius: 10px;
+  background: #f0f8f5;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.manual-device-summary strong {
+  color: #245d49;
+}
+
 @media print {
   body,
   .public-shell {
