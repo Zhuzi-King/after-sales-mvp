@@ -84,6 +84,11 @@ export async function createUser(actorId: string, input: unknown) {
   }
 }
 
+async function lockAdminInvariant(tx: Prisma.TransactionClient) {
+  // Serializes admin demotion/disable checks so two admins cannot remove each other concurrently.
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('after-sales-mvp:users.active-admin-invariant', 0::bigint)) IS NULL AS locked`;
+}
+
 async function assertRemainingAdmin(tx: Prisma.TransactionClient, userId: string) {
   const count = await tx.user.count({ where: { id: { not: userId }, role: "ADMIN", status: "ACTIVE" } });
   if (count === 0) throw new ApiError(409, "LAST_ADMIN", "必须至少保留一名启用状态的管理员");
@@ -93,6 +98,7 @@ export async function updateUser(actorId: string, userId: string, input: unknown
   const data = updateUserSchema.parse(input);
   const prisma = getPrismaClient();
   return prisma.$transaction(async (tx) => {
+    await lockAdminInvariant(tx);
     const before = await tx.user.findUnique({ where: { id: userId } });
     if (!before) throw new ApiError(404, "USER_NOT_FOUND", "用户不存在");
     if (actorId === userId && data.role && data.role !== "ADMIN") {
@@ -125,6 +131,7 @@ export async function updateUser(actorId: string, userId: string, input: unknown
 export async function setUserStatus(actorId: string, userId: string, status: "ACTIVE" | "DISABLED") {
   const prisma = getPrismaClient();
   return prisma.$transaction(async (tx) => {
+    await lockAdminInvariant(tx);
     const before = await tx.user.findUnique({ where: { id: userId } });
     if (!before) throw new ApiError(404, "USER_NOT_FOUND", "用户不存在");
     if (status === "DISABLED" && actorId === userId) throw new ApiError(400, "SELF_DISABLE", "不能停用自己的账号");

@@ -18,6 +18,21 @@ async function createAdmin() {
   return id;
 }
 
+async function withoutOtherActiveAdmins(run: () => Promise<void>) {
+  const existing = await client.query("SELECT id FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'");
+  const otherIds = existing.rows.map((row: { id: string }) => row.id);
+  try {
+    if (otherIds.length > 0) {
+      await client.query("UPDATE users SET status = 'DISABLED' WHERE id = ANY($1::uuid[])", [otherIds]);
+    }
+    await run();
+  } finally {
+    if (otherIds.length > 0) {
+      await client.query("UPDATE users SET status = 'ACTIVE' WHERE id = ANY($1::uuid[])", [otherIds]);
+    }
+  }
+}
+
 describe("user management service", () => {
   beforeAll(async () => {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
@@ -68,5 +83,45 @@ describe("user management service", () => {
     const reset = await resetUserPassword(actorId, user.id, { password: resetPassword });
     expect(reset.sessionVersion).toBe(user.sessionVersion + 1);
     expect(await getSessionUser(user.id, user.sessionVersion)).toBeNull();
+  });
+
+  it("keeps one active administrator when two admins demote each other concurrently", async () => {
+    await withoutOtherActiveAdmins(async () => {
+      const adminA = await createAdmin();
+      const adminB = await createAdmin();
+      const outcomes = await Promise.allSettled([
+        updateUser(adminA, adminB, { role: "CUSTOMER_SERVICE", workerType: null }),
+        updateUser(adminB, adminA, { role: "CUSTOMER_SERVICE", workerType: null }),
+      ]);
+      const rejected = outcomes.filter((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
+      expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toMatchObject({ status: 409, code: "LAST_ADMIN" });
+      const remaining = await client.query(
+        "SELECT count(*)::int AS count FROM users WHERE id = ANY($1::uuid[]) AND role = 'ADMIN' AND status = 'ACTIVE'",
+        [[adminA, adminB]],
+      );
+      expect(remaining.rows[0].count).toBe(1);
+    });
+  });
+
+  it("keeps one active administrator when two admins disable each other concurrently", async () => {
+    await withoutOtherActiveAdmins(async () => {
+      const adminA = await createAdmin();
+      const adminB = await createAdmin();
+      const outcomes = await Promise.allSettled([
+        setUserStatus(adminA, adminB, "DISABLED"),
+        setUserStatus(adminB, adminA, "DISABLED"),
+      ]);
+      const rejected = outcomes.filter((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
+      expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toMatchObject({ status: 409, code: "LAST_ADMIN" });
+      const remaining = await client.query(
+        "SELECT count(*)::int AS count FROM users WHERE id = ANY($1::uuid[]) AND role = 'ADMIN' AND status = 'ACTIVE'",
+        [[adminA, adminB]],
+      );
+      expect(remaining.rows[0].count).toBe(1);
+    });
   });
 });
