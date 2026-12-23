@@ -35,3 +35,44 @@ export const WORK_ORDER_SOURCE_LABELS: Record<WorkOrderSourceCode, string> = {
   SERVICE_MANUAL: "客服手工建单",
   TECHNICIAN_MANUAL: "维修员自助建单",
 };
+
+export const WORK_ORDER_PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
+
+export type WorkOrderPriorityCode = (typeof WORK_ORDER_PRIORITIES)[number];
+
+export const WORK_ORDER_PRIORITY_LABELS: Record<WorkOrderPriorityCode, string> = {
+  LOW: "低",
+  NORMAL: "普通",
+  HIGH: "高",
+  URGENT: "紧急",
+};
+
+export const SERVICE_TYPES = ["IN_WARRANTY", "OUT_OF_WARRANTY"] as const;
+
+export type ServiceTypeCode = (typeof SERVICE_TYPES)[number];
+
+export const SERVICE_TYPE_LABELS: Record<ServiceTypeCode, string> = {
+  IN_WARRANTY: "保内",
+  OUT_OF_WARRANTY: "保外",
+};
+
+export const HANDLING_METHODS = ["ONSITE", "REMOTE", "OTHER"] as const;
+
+export type HandlingMethodCode = (typeof HANDLING_METHODS)[number];
+
+export const HANDLING_METHOD_LABELS: Record<HandlingMethodCode, string> = {
+  ONSITE: "现场处理",
+  REMOTE: "远程处理",
+  OTHER: "其他",
+};
+
+export const WORK_ORDER_CANCEL_TYPES = ["DUPLICATE", "INVALID", "TEST", "OTHER"] as const;
+
+export type WorkOrderCancelTypeCode = (typeof WORK_ORDER_CANCEL_TYPES)[number];
+
+export const WORK_ORDER_CANCEL_TYPE_LABELS: Record<WorkOrderCancelTypeCode, string> = {
+  DUPLICATE: "重复工单",
+  INVALID: "无效或错误报修",
+  TEST: "测试提交",
+  OTHER: "其他",
+};

@@ -1478,6 +1478,178 @@ h2 {
   color: var(--ink);
 }
 
+.repair-review-toggle {
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.repair-cancel-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f3e7e4;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.repair-confirm-note {
+  margin: 0;
+  color: #245d49;
+  font-size: 13px;
+}
+
+.repair-editor {
+  display: grid;
+  gap: 16px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.repair-editor h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.repair-editor-form,
+.repair-editor-section {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.repair-editor-section {
+  display: grid;
+  gap: 10px;
+}
+
+.repair-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.repair-editor-actions button,
+.repair-device-search button,
+.repair-device-results button,
+.repair-cancel-form button {
+  padding: 8px 12px;
+  border: 1px solid #a9b7c2;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.repair-editor-actions button:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.repair-editor-actions button:disabled,
+.repair-device-search button:disabled,
+.repair-device-results button:disabled,
+.repair-cancel-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.repair-editor-actions .repair-confirm-button {
+  border-color: #176b5b;
+  background: #e8f3ef;
+  color: #176b5b;
+  font-weight: 600;
+}
+
+.repair-linked-device {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.repair-device-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.repair-device-search input {
+  flex: 1 1 240px;
+  padding: 8px 10px;
+  border: 1px solid #b9c2cc;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+
+.repair-device-results {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repair-device-results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.repair-cancel-section {
+  border-color: #e3c8c1;
+  background: #fcf7f5;
+}
+
+.repair-cancel-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.repair-cancel-form label {
+  display: grid;
+  min-width: 180px;
+  flex: 1 1 180px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.repair-cancel-form input,
+.repair-cancel-form select {
+  padding: 9px 10px;
+  border: 1px solid #b9c2cc;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+
+.repair-cancel-form .repair-cancel-button {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.repair-cancel-form .repair-cancel-button:hover:not(:disabled) {
+  background: #f3e7e4;
+}
+
 @media print {
   body,
   .public-shell {

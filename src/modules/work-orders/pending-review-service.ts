@@ -74,38 +74,40 @@ type RawRelatedOrder = {
   created_at: Date;
 };
 
+const pendingOrderInclude = {
+  device: {
+    select: {
+      id: true,
+      deviceCode: true,
+      serialNo: true,
+      brand: true,
+      productSeries: true,
+      model: true,
+      status: true,
+      store: {
+        select: {
+          id: true,
+          storeCode: true,
+          name: true,
+          address: true,
+          status: true,
+          customer: {
+            select: {
+              id: true,
+              customerCode: true,
+              name: true,
+              status: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  _count: { select: { attachments: true } },
+} as const satisfies Prisma.WorkOrderInclude;
+
 type PendingOrderRow = Prisma.WorkOrderGetPayload<{
-  include: {
-    device: {
-      select: {
-        id: true;
-        deviceCode: true;
-        serialNo: true;
-        brand: true;
-        productSeries: true;
-        model: true;
-        status: true;
-        store: {
-          select: {
-            id: true;
-            storeCode: true;
-            name: true;
-            address: true;
-            status: true;
-            customer: {
-              select: {
-                id: true;
-                customerCode: true;
-                name: true;
-                status: true;
-              };
-            };
-          };
-        };
-      };
-    };
-    _count: { select: { attachments: true } };
-  };
+  include: typeof pendingOrderInclude;
 }>;
 
 async function loadDuplicateHints(orders: Array<{ id: string; serialNoSnapshot: string; deviceId: string | null }>) {
@@ -193,6 +195,7 @@ function toPendingRepairOrder(order: PendingOrderRow, relatedOrders: PendingRepa
     creatorNameSnapshot: order.creatorNameSnapshot,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
+    version: order.version,
     contactName: order.contactName,
     contactPhone: order.contactPhone,
     storeNameInput: order.storeNameInput,
@@ -203,6 +206,12 @@ function toPendingRepairOrder(order: PendingOrderRow, relatedOrders: PendingRepa
     productModel: order.productModel,
     faultDescription: order.faultDescription,
     expectedVisitAt: order.expectedVisitAt?.toISOString() ?? null,
+    serviceType: order.serviceType,
+    handlingMethod: order.handlingMethod,
+    feeAmount: order.feeAmount?.toFixed(2) ?? null,
+    confirmedAt: order.confirmedAt?.toISOString() ?? null,
+    cancelType: order.cancelType,
+    cancelReason: order.cancelReason,
     customerId: order.customerId,
     storeId: order.storeId,
     deviceId: order.deviceId,
@@ -259,37 +268,7 @@ export async function listPendingRepairOrders(input: unknown = {}): Promise<Pend
     prisma.workOrder.count({ where }),
     prisma.workOrder.findMany({
       where,
-      include: {
-        device: {
-          select: {
-            id: true,
-            deviceCode: true,
-            serialNo: true,
-            brand: true,
-            productSeries: true,
-            model: true,
-            status: true,
-            store: {
-              select: {
-                id: true,
-                storeCode: true,
-                name: true,
-                address: true,
-                status: true,
-                customer: {
-                  select: {
-                    id: true,
-                    customerCode: true,
-                    name: true,
-                    status: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        _count: { select: { attachments: true } },
-      },
+      include: pendingOrderInclude,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -303,4 +282,14 @@ export async function listPendingRepairOrders(input: unknown = {}): Promise<Pend
     page: query.page,
     pageSize: query.pageSize,
   };
+}
+
+export async function getPendingRepairOrder(id: string): Promise<PendingRepairOrder | null> {
+  const order = await getPrismaClient().workOrder.findUnique({
+    where: { id },
+    include: pendingOrderInclude,
+  });
+  if (!order) return null;
+  const hints = await loadDuplicateHints([order]);
+  return toPendingRepairOrder(order, hints.get(order.id) ?? []);
 }

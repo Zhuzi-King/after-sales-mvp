@@ -1,4 +1,11 @@
-import type { WorkOrderSourceCode, WorkOrderStatus } from "./constants";
+import type {
+  HandlingMethodCode,
+  ServiceTypeCode,
+  WorkOrderCancelTypeCode,
+  WorkOrderPriorityCode,
+  WorkOrderSourceCode,
+  WorkOrderStatus,
+} from "./constants";
 
 export type PendingRepairSnStatus = "UNMATCHED" | "MATCHED_ACTIVE" | "MATCHED_RETIRED";
 export type PendingRepairMatchReason = "SAME_SERIAL_NO" | "SAME_DEVICE";
@@ -55,11 +62,12 @@ export type PendingRepairOrder = {
   orderType: "REPAIR" | "INSPECTION" | "INSTALLATION";
   source: WorkOrderSourceCode;
   status: WorkOrderStatus;
-  priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+  priority: WorkOrderPriorityCode;
   creatorType: "CUSTOMER" | "USER";
   creatorNameSnapshot: string;
   createdAt: string;
   updatedAt: string;
+  version: number;
   contactName: string;
   contactPhone: string;
   storeNameInput: string;
@@ -70,6 +78,12 @@ export type PendingRepairOrder = {
   productModel: string | null;
   faultDescription: string;
   expectedVisitAt: string | null;
+  serviceType: ServiceTypeCode | null;
+  handlingMethod: HandlingMethodCode | null;
+  feeAmount: string | null;
+  confirmedAt: string | null;
+  cancelType: WorkOrderCancelTypeCode | null;
+  cancelReason: string | null;
   customerId: string | null;
   storeId: string | null;
   deviceId: string | null;
