@@ -2,8 +2,9 @@
 
 - 日期：2026-12-23
 - 基线提交：`93df447 feat: unify work order idempotency and duplicate hints across all entry points`
+- 部署提交：`6a4adc0 docs: add stage 2 acceptance report`（已推送 `origin/main` 并部署到主测试环境）
 - 范围：T2.1–T2.12（阶段 2 客户设备与三类创建入口）
-- 状态：实现与端到端验收完成；未提交、未推送、未部署
+- 状态：实现与端到端验收完成；隔离临时环境与主测试环境均验证通过，主测试环境验收数据已清理
 - 说明：本次未修改冻结的需求基线、技术架构、`development-task-breakdown.md` 任务记录和 `project-handoff-deepseek.md` 交接文档
 
 ## 1. 阶段 2 范围与实现摘要
@@ -24,9 +25,9 @@
 
 当前数据库仍为 8 个迁移，最新迁移为 `20261223040000_work_orders_and_events`；T2.6–T2.12 未新增迁移。
 
-## 2. 三入口端到端验收
+## 2. 隔离临时环境三入口端到端验收
 
-验收环境：独立临时库 `after_sales_t212_test`、独立临时桶、独立临时应用容器（HTTP 端口 `3109`），使用临时种子客户/门店/设备/账号，不接触主测试库数据。临时账号使用临时占位密码，不记录在仓库或文档中。
+验收环境（隔离）：独立临时库 `after_sales_t212_test`、独立临时桶、独立临时应用容器（HTTP 端口 `3109`），使用临时种子客户/门店/设备/账号，不接触主测试库数据。临时账号使用临时占位密码，不记录在仓库或文档中。
 
 ### 2.1 客户匿名扫码报修流程
 
@@ -96,12 +97,60 @@
 ### 2.5 验收后临时库总核对
 
 - `customers=1`、`stores=1`、`devices=1`、`work_orders=4`、`work_order_events=6`。
-- 4 张工单分别覆盖三种来源（`CUSTOMER_QR`、`SERVICE_MANUAL`、`TECHNICIAN_MANUAL`）和三类工单（维修、安装；巡检由单元/集成测试覆盖，见第 3 节）；数据关系、负责人、事件与页面结果一致。
+- 4 张工单分别覆盖三种来源（`CUSTOMER_QR`、`SERVICE_MANUAL`、`TECHNICIAN_MANUAL`）和三类工单（维修、安装；巡检由单元/集成测试覆盖，见第 5 节）；数据关系、负责人、事件与页面结果一致。
 - 未匹配匿名报修未写入设备档案；所有验收操作未改动主数据数量。
 
-## 3. 角色越权与范围检查
+## 3. 主测试环境验收（部署后）
 
-### 3.1 API 越权验证（真实临时环境）
+验收环境：主测试环境已部署提交 `6a4adc0`。使用主测试库 `after_sales_test`、主存储桶 `after-sales-test` 和 `https://192.168.1.150` 主应用。由于应用内浏览器不信任自签名证书，匿名扫码入口使用主应用 HTTP 端口 `http://192.168.1.150:3000` 浏览器操作；登录态流程使用带服务器证书校验（`--cacert /home/ccl/after-sales-test/certs/server.crt`）的 HTTPS 请求完成。种子账号密码从测试服务器受限文件读取，不在仓库、文档或输出中记录。
+
+### 3.1 验收前基线与临时主数据
+
+验收前主测试库状态：`users=5`（`test-admin`、`test-service`、`test-warehouse`、`test-tech-internal`、`test-tech-outsourced` 均为 `ACTIVE`）、`customers=0`、`stores=0`、`devices=0`、`work_orders=0`、`work_order_events=0`、`attachments=0`、`audit_logs=109`。
+
+通过管理员真实 API 临时创建验收主数据：
+
+| 类型 | 编号 | 名称 / SN | 结果 |
+|---|---|---|---|
+| 客户 | `T212M-CUST` | `T212主环境验收客户` | 201 创建 |
+| 门店 | `T212M-STORE` | `T212主环境验收门店` | 201 创建 |
+| 设备 | `T212M-DEV` | `T212-MAIN-SN-A1` | 201 创建，`ACTIVE` |
+
+### 3.2 三入口端到端结果
+
+| 工单号 | 来源 | 类型 | 状态 | device_id | SN 快照 | 关键结果 |
+|---|---|---|---|---|---|---|
+| `WO-20261223-CEYS5S` | `CUSTOMER_QR` | `REPAIR` | `PENDING_CONFIRM` → `PENDING_DISPATCH` | 已关联匹配设备 | `T212-MAIN-SN-A1` | 客服补齐 `IN_WARRANTY` / `ONSITE` 并确认；`version=2` |
+| `WO-20261223-RT3J2Z` | `CUSTOMER_QR` | `REPAIR` | `PENDING_CONFIRM` | 为空 | `T212-MAIN-UNMATCHED` | 未匹配暂存，未自动写主数据 |
+| `WO-20261223-82BQZW` | `SERVICE_MANUAL` | `REPAIR` | `PENDING_DISPATCH` | 已关联匹配设备 | `T212-MAIN-SN-A1` | 管理员创建，`fee_amount=120.00`，疑似重复 1 张；同键重试返回同一工单 |
+| `WO-20261223-MTYQLN` | `TECHNICIAN_MANUAL` | `INSTALLATION` | `PENDING_ACCEPT` | 已关联匹配设备 | `T212-MAIN-SN-A1` | 维修员自助创建，创建/负责人/派单人均为本人，疑似重复 2 张；同键重试同一工单 |
+
+流程与校验结果：
+
+- 匿名扫码：浏览器访问 `/report`，匹配 SN 提交成功页仅显示 `WO-20261223-CEYS5S`，未匹配 SN 提交成功页仅显示 `WO-20261223-RT3J2Z`，均未泄露其他工单或内部信息。
+- 客服待确认：`test-service` 待确认列表返回 2 条；匹配单显示关联设备，未匹配单 `deviceId=null`。补齐后确认匹配单进入 `PENDING_DISPATCH`。
+- 客服资料更新与确认事件链：`WO-20261223-CEYS5S` 写入 `CUSTOMER_SUBMIT` → `SERVICE_UPDATE_INFO`（更新资料：服务类型、处理方式）→ `SERVICE_CONFIRM`（操作人快照为测试客服）。
+- 管理员手工建单：`test-admin` 创建维修工单 `WO-20261223-82BQZW`，状态 `PENDING_DISPATCH`，疑似重复关联 1 张未完成工单；同幂等键重试返回同一工单，未新增记录。
+- 维修员最小摘要：`test-tech-internal` 调用 SN 查询返回 11 个字段：`customerId`、`customerName`、`deviceId`、`model`、`productSeries`、`serialNo`、`storeAddress`、`storeContactName`、`storeContactPhone`、`storeId`、`storeName`；不含设备编号、品牌、保修、客户联系人/内部备注或其他工单。
+- 维修员自助建单：创建 `WO-20261223-MTYQLN`（`INSTALLATION`、`PENDING_ACCEPT`），`service_type` 为空、`handling_method=ONSITE`、`fee_amount` 为空，`created_by`、`assignee_id`、`dispatched_by` 均为内部维修测试员；写入事件 `TECHNICIAN_CREATE_SELF_ASSIGNED`（原因“本人（自动）”），疑似重复关联 2 张未完成工单。
+- 跨入口幂等冲突：维修员复用管理员手工建单的幂等键返回 409 `IDEMPOTENCY_KEY_CONFLICT`。
+
+### 3.3 越权与页面访问检查（主测试环境）
+
+- 维修员：`GET /api/v1/customers`、`GET /api/v1/devices`、`GET /api/v1/work-orders/pending` 均 403；`/admin/repairs/pending` 307 重定向 `/m`。
+- 库管：`POST /api/v1/work-orders`、`GET /api/v1/customers`、`GET /api/v1/devices`、`GET /api/v1/work-orders/pending`、`GET /api/v1/devices/sn-lookup` 均 403；`/admin/repairs/pending`、`/m/work-orders/new` 均 307 重定向 `/admin`。
+- 匿名：`GET /api/v1/customers`、`POST /api/v1/work-orders` 均 401；`/admin/repairs/pending` 307 重定向 `/login`。
+- 已登录页面返回 200：客服 `/admin/repairs/pending`、管理员 `/admin/work-orders/new`、维修员 `/m/work-orders/new` 与 `/m`。
+
+### 3.4 数据库核对与清理（主测试环境）
+
+- 清理前主测试库核对：`users=5`、`customers=1`、`stores=1`、`devices=1`、`work_orders=4`、`work_order_events=6`、`attachments=0`；4 张工单的来源、类型、状态、服务类型、处理方式、费用、负责人、幂等键和事件字段均与流程结果一致。
+- 按用户确认清理验收数据：删除 6 条事件、4 张工单、3 条临时客户/门店/设备创建审计、1 台设备、1 家门店、1 个客户；同时删除临时验收脚本、Cookie 和输出文件。
+- 清理后主测试库恢复：`users=5`、`customers=0`、`stores=0`、`devices=0`、`work_orders=0`、`events=0`、`audit_logs=109`、`attachments=0`；无 `t212-main` 临时文件残留；HTTPS `/api/health/ready` 返回 `{"status":"ok","checks":{"database":"up"}}`。
+
+## 4. 角色越权与范围检查（隔离环境）
+
+### 4.1 API 越权验证（真实临时环境）
 
 | 访问身份 | `GET /api/v1/customers` | `GET /api/v1/devices` | `GET /api/v1/work-orders/pending` | `GET /api/v1/devices/sn-lookup` | `POST /api/v1/work-orders` |
 |---|---|---|---|---|---|
@@ -115,14 +164,14 @@
 - 维修员 `sn-lookup` 响应仅包含：`deviceId`、`serialNo`、`productSeries`、`model`、`customerId`、`customerName`、`storeId`、`storeName`、`storeAddress`、`storeContactName`、`storeContactPhone`；不含设备编号、品牌、保修、客户联系人、内部备注、其他工单或档案时间戳。
 - 客服首次确认匹配工单时的 `SERVICE_UPDATE_INFO` 与 `SERVICE_CONFIRM` 均按预期写入，操作人快照和状态转换正确。
 
-### 3.2 页面导航越权验证
+### 4.2 页面导航越权验证
 
 - 匿名访问 `/admin/repairs/pending` 重定向到 `/login`。
 - 维修员访问 `/admin/repairs/pending` 重定向到 `/m`。
 - 库管访问 `/admin/repairs/pending`、`/m/work-orders/new`、`/admin/work-orders/new` 均重定向到 `/admin`。
 - 客服/管理员仅看到对应工作台入口，未出现客户运营扩展、候选匹配或新客户内联入库页面。
 
-### 3.3 范围检查（防止冒充实现）
+### 4.3 范围检查（防止冒充实现）
 
 执行源码搜索（`src/app`、`src/components`、`src/modules`，排除 Prisma 生成目录），关键词包括“客户运营 / candidate / 候选 / inline / 内联 / 客户池 / supplier / 供应商”，结果仅为：
 
@@ -137,7 +186,7 @@
 - 公开报修/建单数据均走真实数据库与事务；不匹配 SN 不会自动创建客户、门店或设备档案。
 - 冻结文档 `git diff` 为空，未修改需求基线、技术架构、任务记录和交接文档。
 
-## 4. 自动化门禁与测试结果
+## 5. 自动化门禁与测试结果
 
 本地环境（Node 24.24.0 / pnpm 12.26.0，基线 `93df447`）：
 
@@ -152,9 +201,9 @@
 - 覆盖集成测试文件：`auth`、`customers`、`devices`、`device-sn-lookup`、`manual-work-orders`、`technician-work-orders`、`public-report-order`、`public-upload`、`pending-repairs`、`repair-confirmation`、`work-order-idempotency-duplicates`、`test-seed`、`user-management`、`users-audit`。
 - 说明：并行运行全量集成测试时，`tests/integration/public-upload.test.ts` 曾因多个测试文件共享同一 LocalStack 临时桶、并发上传对象干扰暂存列表断言而出现 1 项失败；重置临时库后串行执行 71/71 全部通过。该现象属于测试隔离问题，不是业务接口失败；后续可考虑为集成测试分配独立临时桶前缀或隔离文件并行。
 
-## 5. 已知限制与未关闭项
+## 6. 已知限制与未关闭项
 
 1. **LocalStack S3 匿名拒绝限制：** 测试环境 LocalStack 4.14.0 不执行 S3 匿名拒绝的预期行为（即使私有 ACL、Public Access Block 均为 true，匿名 GET 仍可能返回 200）。验收不声称模拟器直接验证了匿名拒绝 403；生产/真实 S3 环境需按私有桶策略复核。
-2. **自签名证书浏览器限制：** 测试服务器 HTTPS 使用自签名证书，应用内浏览器不信任该证书；因此本次浏览器端到端验收使用临时独立 HTTP 端口容器 + 临时隔离库/桶完成，未修改宿主机既有 Nginx 80 端口服务，也未将私钥带出服务器。
+2. **自签名证书浏览器限制：** 测试服务器 HTTPS 使用自签名证书，应用内浏览器不信任该证书；因此隔离环境浏览器端到端验收使用临时 HTTP 端口容器，主测试环境匿名扫码入口使用主应用 HTTP 端口 `3000` 浏览器操作，登录态流程通过带证书校验的 HTTPS 请求完成。未修改宿主机既有 Nginx 80 端口服务，也未将私钥带出服务器。
 3. **集成测试隔离：** 全量集成测试并行执行时共享 LocalStack 临时桶可能互相干扰，建议后续为测试桶增加文件级隔离或统一串行执行；本次已用干净临时库串行全量通过。
-4. **冻结文档与交付：** 本报告未改动冻结文档；T2.12 改动尚未提交、推送或部署。验收完成后已清理临时容器、镜像、临时库 `after_sales_t212_test`、临时桶 `after-sales-t212-test`、临时源码/种子脚本和临时日志；清理后复核主测试环境容器健康、HTTPS `/api/health/ready` 正常、主库 `work_orders=0`、迁移数 8、无 T2.12 残留。
+4. **冻结文档与交付：** 本报告未改动冻结文档；`6a4adc0` 已推送 `origin/main` 并部署到主测试环境。隔离临时环境资源已清理；主测试环境验收后已按确认清理 4 张验收工单、6 条事件、临时客户/门店/设备及 3 条对应审计记录，主测试库恢复 `users=5`、`customers=0`、`stores=0`、`devices=0`、`work_orders=0`、`events=0`、`audit_logs=109`、`attachments=0`；主测试环境 HTTPS `/api/health/ready` 正常，无临时脚本/Cookie 残留。
