@@ -20,6 +20,7 @@
     "prisma:validate": "prisma validate",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:migrate:status": "prisma migrate status",
+    "seed:test-users": "node scripts/seed-test-users.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build"
   },
   "dependencies": {

@@ -9,5 +9,6 @@ src/generated
 *.log
 *.tsbuildinfo
 *.md
+certs/
 Dockerfile
 docker-compose*.yml
