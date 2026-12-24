@@ -49,6 +49,8 @@ describe("work order detail field display", () => {
     expect(workOrderEventActionLabel("TECHNICIAN_CREATE_SELF_ASSIGNED")).toBe("维修员自助建单（自动指派本人）");
     expect(workOrderEventActionLabel("SERVICE_DISPATCH")).toBe("客服分派工单");
     expect(workOrderEventActionLabel("SERVICE_REASSIGN")).toBe("客服改派工单");
+    expect(workOrderEventActionLabel("TECHNICIAN_ACCEPT")).toBe("维修员接单");
+    expect(workOrderEventActionLabel("TECHNICIAN_START_SERVICE")).toBe("维修员到场并开始服务");
     expect(workOrderEventActionLabel("FUTURE_ACTION")).toBe("FUTURE_ACTION");
     expect(ATTACHMENT_CATEGORY_LABELS).toEqual({
       REPORT: "报修照片",

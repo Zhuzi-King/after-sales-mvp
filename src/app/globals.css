@@ -1824,6 +1824,56 @@ h2 {
   font-size: 15px;
 }
 
+.tech-action-card {
+  display: grid;
+  gap: 10px;
+}
+
+.tech-action-status,
+.tech-action-readonly {
+  margin: 0;
+  font-size: 14px;
+}
+
+.tech-action-readonly {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: #8c5a00;
+}
+
+.mobile-kv {
+  grid-template-columns: 1fr;
+}
+
+.mobile-kv > div {
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f3;
+}
+
+.mobile-kv > div:last-child {
+  border-bottom: 0;
+}
+
+.mobile-history-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.mobile-history-list li {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.mobile-history-list span,
+.mobile-history-list p {
+  margin: 0;
+  color: var(--muted);
+}
+
 @media print {
   body,
   .public-shell {

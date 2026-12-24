@@ -135,6 +135,8 @@ export const WORK_ORDER_EVENT_ACTION_LABELS: Record<string, string> = {
   TECHNICIAN_CREATE_SELF_ASSIGNED: "维修员自助建单（自动指派本人）",
   SERVICE_DISPATCH: "客服分派工单",
   SERVICE_REASSIGN: "客服改派工单",
+  TECHNICIAN_ACCEPT: "维修员接单",
+  TECHNICIAN_START_SERVICE: "维修员到场并开始服务",
 };
 
 export function workOrderEventActionLabel(action: string) {

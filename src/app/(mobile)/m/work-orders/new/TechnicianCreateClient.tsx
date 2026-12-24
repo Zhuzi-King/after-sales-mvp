@@ -205,6 +205,7 @@ export function TechnicianCreateClient() {
             <h3>疑似重复提示</h3>
             <DuplicateHintNotice hint={createdOrder.duplicateHint} />
           </div>
+          <Link className="tech-back-link" href={`/m/work-orders/${createdOrder.id}`}>查看工单并处理</Link>
           <Link className="tech-back-link" href="/m">返回我的工作台</Link>
         </section>
       ) : null}
