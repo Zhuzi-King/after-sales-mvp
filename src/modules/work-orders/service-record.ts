@@ -88,4 +88,36 @@ export const saveServiceRecordSchema = z.object({
   actualFault: optionalText(2000, "实际故障"),
   solution: optionalText(2000, "解决方案"),
   notes: optionalText(2000, "服务说明"),
+  idempotencyKey: z.uuid().optional(),
 }).strict();
+
+const draftText = (max: number, label: string) => z.preprocess(
+  (value) => (typeof value === "string" ? value.trim() : value),
+  z.union([
+    z.literal(""),
+    z.string().max(max, `${label}不能超过 ${max} 个字符`),
+    z.null(),
+  ]),
+).transform((value): string | null => (value ? value : null));
+
+export const saveServiceRecordDraftSchema = z.object({
+  clientRevision: z.number().int().min(1),
+  workOrderVersion: z.number().int().min(0),
+  result: z.enum(SERVICE_RESULTS).nullable(),
+  actualFault: draftText(2000, "实际故障"),
+  solution: draftText(2000, "解决方案"),
+  notes: draftText(2000, "服务说明"),
+}).strict();
+
+export type ServiceRecordDraftContent = {
+  result: ServiceResultCode | null;
+  actualFault: string | null;
+  solution: string | null;
+  notes: string | null;
+};
+
+export type ServiceRecordDraftView = ServiceRecordDraftContent & {
+  clientRevision: number;
+  workOrderVersion: number;
+  updatedAt: string;
+};

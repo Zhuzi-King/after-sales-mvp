@@ -47,8 +47,10 @@ model User {
   workOrderEvents      WorkOrderEvent[] @relation("WorkOrderEventActor")
   fromWorkOrderEvents  WorkOrderEvent[] @relation("WorkOrderEventFromAssignee")
   toWorkOrderEvents    WorkOrderEvent[] @relation("WorkOrderEventToAssignee")
-  serviceRecords       ServiceRecord[]  @relation("ServiceRecordTechnician")
-  uploadedAttachments  Attachment[]     @relation("AttachmentUploadedBy")
+  serviceRecords         ServiceRecord[]         @relation("ServiceRecordTechnician")
+  serviceRecordDrafts    ServiceRecordDraft[]    @relation("ServiceRecordDraftTechnician")
+  serviceRecordRequests  ServiceRecordWriteRequest[] @relation("ServiceRecordRequestTechnician")
+  uploadedAttachments    Attachment[]            @relation("AttachmentUploadedBy")
 
   @@map("users")
 }
@@ -306,8 +308,10 @@ model WorkOrder {
   nextOrders          WorkOrder[]          @relation("WorkOrderPrevious")
   version             Int                  @default(0)
   events              WorkOrderEvent[]
-  serviceRecord       ServiceRecord?
-  attachments         Attachment[]
+  serviceRecord         ServiceRecord?
+  serviceRecordDraft    ServiceRecordDraft?
+  serviceRecordRequests ServiceRecordWriteRequest[]
+  attachments           Attachment[]
   createdAt           DateTime             @default(now()) @map("created_at")
   updatedAt           DateTime             @updatedAt @map("updated_at")
 
@@ -373,6 +377,39 @@ model ServiceRecord {
   @@map("service_records")
 }
 
+model ServiceRecordDraft {
+  id             String         @id @default(uuid()) @db.Uuid
+  workOrderId    String         @unique @map("work_order_id") @db.Uuid
+  workOrder      WorkOrder      @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  technicianId   String         @map("technician_id") @db.Uuid
+  technician     User           @relation("ServiceRecordDraftTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  result         ServiceResult?
+  actualFault    String?        @map("actual_fault")
+  solution       String?
+  notes          String?
+  clientRevision Int            @default(1) @map("client_revision")
+  workOrderVersion Int          @map("work_order_version")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  @@index([technicianId, updatedAt])
+  @@map("service_record_drafts")
+}
+
+model ServiceRecordWriteRequest {
+  id             String   @id @default(uuid()) @db.Uuid
+  workOrderId    String   @map("work_order_id") @db.Uuid
+  workOrder      WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  technicianId   String   @map("technician_id") @db.Uuid
+  technician     User     @relation("ServiceRecordRequestTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  idempotencyKey String   @map("idempotency_key") @db.Uuid
+  payloadHash    String   @map("payload_hash")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([workOrderId, technicianId, idempotencyKey])
+  @@map("service_record_write_requests")
+}
+
 model Attachment {
   id           String             @id @default(uuid()) @db.Uuid
   workOrderId  String?            @map("work_order_id") @db.Uuid
@@ -385,8 +422,10 @@ model Attachment {
   sizeBytes    Int                @map("size_bytes")
   uploadedBy   String?            @map("uploaded_by") @db.Uuid
   uploader     User?              @relation("AttachmentUploadedBy", fields: [uploadedBy], references: [id], onDelete: SetNull)
+  uploadKey    String?            @map("upload_key") @db.Uuid
   createdAt    DateTime           @default(now()) @map("created_at")
 
+  @@unique([workOrderId, uploadedBy, uploadKey])
   @@index([workOrderId])
   @@index([partId, category])
   @@map("attachments")

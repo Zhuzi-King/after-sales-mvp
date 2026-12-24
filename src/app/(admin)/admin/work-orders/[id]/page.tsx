@@ -313,6 +313,7 @@ export default async function WorkOrderDetailPage({ params }: Context) {
                   <th>大小</th>
                   <th>上传人</th>
                   <th>上传时间</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -324,6 +325,15 @@ export default async function WorkOrderDetailPage({ params }: Context) {
                     <td>{formatFileSize(attachment.sizeBytes)}</td>
                     <td>{attachment.uploader ? personText(attachment.uploader) : "客户自助"}</td>
                     <td>{formatDateTime(attachment.createdAt)}</td>
+                    <td>
+                      <a
+                        href={`/api/v1/work-orders/${order.id}/attachments/${attachment.id}/content`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        查看附件
+                      </a>
+                    </td>
                   </tr>
                 ))}
               </tbody>

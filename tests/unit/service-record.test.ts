@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../src/lib/api";
 import {
   SERVICE_RESULTS,
+  saveServiceRecordDraftSchema,
   saveServiceRecordSchema,
   serviceRecordNotesLabel,
   serviceResultLabel,
@@ -48,6 +49,71 @@ describe("service record validation and labels", () => {
     expect(() => saveServiceRecordSchema.parse({ result: "COMPLETED" })).toThrow();
     expect(() => saveServiceRecordSchema.parse({ version: -1, result: "COMPLETED" })).toThrow();
     expect(() => saveServiceRecordSchema.parse({ version: 0, result: "COMPLETED", extra: true })).toThrow();
+  });
+
+  it("accepts an optional idempotency key and rejects malformed keys", () => {
+    const key = "9e02c3eb-73a6-4d8f-98bd-1f8c45f3e0aa";
+    expect(saveServiceRecordSchema.parse({
+      version: 3,
+      result: "COMPLETED",
+      actualFault: "电源故障",
+      solution: "更换电源",
+      idempotencyKey: key,
+    })).toMatchObject({ version: 3, idempotencyKey: key });
+    expect(() => saveServiceRecordSchema.parse({
+      version: 3,
+      result: "COMPLETED",
+      idempotencyKey: "not-a-uuid",
+    })).toThrow();
+  });
+
+  it("validates partial draft payloads with revision and work order version guards", () => {
+    expect(saveServiceRecordDraftSchema.parse({
+      clientRevision: 2,
+      workOrderVersion: 5,
+      result: null,
+      actualFault: " ",
+      solution: null,
+      notes: "  现场处理中  ",
+    })).toEqual({
+      clientRevision: 2,
+      workOrderVersion: 5,
+      result: null,
+      actualFault: null,
+      solution: null,
+      notes: "现场处理中",
+    });
+    expect(saveServiceRecordDraftSchema.parse({
+      clientRevision: 1,
+      workOrderVersion: 0,
+      result: "COMPLETED",
+      actualFault: "",
+      solution: "",
+      notes: "",
+    })).toMatchObject({ result: "COMPLETED", actualFault: null, solution: null, notes: null });
+    expect(() => saveServiceRecordDraftSchema.parse({
+      clientRevision: 0,
+      workOrderVersion: 5,
+      result: null,
+      actualFault: null,
+      solution: null,
+      notes: null,
+    })).toThrow();
+    expect(() => saveServiceRecordDraftSchema.parse({
+      clientRevision: 1,
+      workOrderVersion: 0,
+      result: null,
+      actualFault: "长".repeat(2001),
+      solution: null,
+      notes: null,
+    })).toThrow();
+    expect(() => saveServiceRecordDraftSchema.parse({
+      clientRevision: 1,
+      result: null,
+      actualFault: null,
+      solution: null,
+      notes: null,
+    })).toThrow();
   });
 
   it("requires actual fault and solution for repair orders", () => {

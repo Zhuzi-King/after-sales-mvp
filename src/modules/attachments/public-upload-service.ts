@@ -15,7 +15,7 @@ import {
   sanitizeOriginalName,
 } from "./public-upload-security";
 
-async function enforcePublicRateLimit(
+export async function enforceUploadRateLimitByKey(
   keyHash: string,
   config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
   label: string,
@@ -56,7 +56,7 @@ export async function enforcePublicUploadRateLimit(
   config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
   now = new Date(),
 ) {
-  await enforcePublicRateLimit(publicUploadRateKey(getClientIp(headers)), config, "照片上传", now);
+  await enforceUploadRateLimitByKey(publicUploadRateKey(getClientIp(headers)), config, "照片上传", now);
 }
 
 export async function enforcePublicReportSubmissionRateLimit(
@@ -64,7 +64,7 @@ export async function enforcePublicReportSubmissionRateLimit(
   config: Pick<PublicUploadConfig, "rateWindowMs" | "rateMaxRequests">,
   now = new Date(),
 ) {
-  await enforcePublicRateLimit(publicReportSubmissionRateKey(getClientIp(headers)), config, "报修提交", now);
+  await enforceUploadRateLimitByKey(publicReportSubmissionRateKey(getClientIp(headers)), config, "报修提交", now);
 }
 
 type PreparedPhoto = {

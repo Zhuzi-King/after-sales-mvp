@@ -2034,6 +2034,174 @@ h2 {
   resize: vertical;
 }
 
+.service-draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.service-draft-status {
+  flex: 1 1 220px;
+  margin: 0;
+  color: #48606b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.service-draft-status-warning {
+  flex-basis: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #8c4a00;
+}
+
+.primary-action,
+.secondary-action {
+  padding: 9px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary-action {
+  background: var(--accent);
+  color: #fff;
+}
+
+.secondary-action {
+  border-color: #9ab3aa;
+  background: #fff;
+  color: var(--accent-dark);
+}
+
+.primary-action:disabled,
+.secondary-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.service-attachment-card {
+  display: grid;
+  gap: 10px;
+}
+
+.tech-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tech-photo-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tech-photo-button-secondary {
+  border-color: #9ab3aa;
+  background: #fff;
+  color: var(--accent-dark);
+}
+
+.tech-photo-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tech-photo-button-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.tech-upload-queue,
+.mobile-attachment-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tech-upload-queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #f0c36d;
+  border-radius: 10px;
+  background: #fffaf0;
+}
+
+.tech-upload-queue strong,
+.tech-upload-queue span {
+  display: block;
+  font-size: 12px;
+}
+
+.tech-upload-queue p {
+  margin: 4px 0 0;
+}
+
+.mobile-attachment-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.mobile-attachment-thumb {
+  display: block;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f2f4f6;
+}
+
+.mobile-attachment-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mobile-attachment-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.mobile-attachment-meta strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.mobile-attachment-meta span {
+  color: var(--muted);
+}
+
 @media print {
   body,
   .public-shell {

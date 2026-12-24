@@ -1,4 +1,5 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getEnv } from "./env";
 
 const globalForStorage = globalThis as unknown as { s3Client?: S3Client };
@@ -34,4 +35,21 @@ export async function deletePrivateObject(key: string) {
     Bucket: getEnv().S3_BUCKET,
     Key: key,
   }));
+}
+
+export async function createPrivateObjectSignedUrl(key: string, expiresInSeconds: number) {
+  return getSignedUrl(
+    getStorageClient(),
+    new GetObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }),
+    { expiresIn: expiresInSeconds },
+  );
+}
+
+export async function fetchPrivateObjectWithSignedUrl(key: string, expiresInSeconds: number) {
+  const signedUrl = await createPrivateObjectSignedUrl(key, expiresInSeconds);
+  const response = await fetch(signedUrl, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Private object fetch failed with status ${response.status}`);
+  }
+  return response;
 }

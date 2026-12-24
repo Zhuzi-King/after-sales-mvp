@@ -20,6 +20,9 @@ import {
 import { type WorkOrderDetail, workOrderEventActionLabel } from "@/modules/work-orders/detail";
 import { getWorkOrderDetail } from "@/modules/work-orders/detail-service";
 import { WORK_ORDER_TASK_LABELS, WORK_ORDER_TYPE_LABELS } from "@/modules/work-orders/manual-create";
+import { getServiceRecordDraft } from "@/modules/work-orders/service-record-draft-service";
+import type { ServiceRecordDraftView } from "@/modules/work-orders/service-record";
+import { ServiceAttachmentPanel } from "./ServiceAttachmentPanel";
 import { ServiceRecordPanel } from "./ServiceRecordPanel";
 import { TechnicianActionPanel } from "./TechnicianActionPanel";
 
@@ -66,6 +69,15 @@ export default async function MobileWorkOrderDetailPage({ params }: Context) {
     previousAssigneeIds,
     status: order.status,
   });
+  const canEditRecord = access === "CURRENT_ASSIGNEE" && order.status === "IN_SERVICE";
+  let initialDraft: ServiceRecordDraftView | null = null;
+  if (canEditRecord) {
+    try {
+      initialDraft = await getServiceRecordDraft(user, order.id);
+    } catch (draftError) {
+      if (!(draftError instanceof ApiError && [403, 404, 409].includes(draftError.status))) throw draftError;
+    }
+  }
 
   return (
     <div className="tech-create-stack" data-testid="mobile-work-order-detail">
@@ -136,7 +148,16 @@ export default async function MobileWorkOrderDetailPage({ params }: Context) {
           reviewNote: order.reviewNote,
         }}
         serviceRecord={order.serviceRecord}
-        canEdit={access === "CURRENT_ASSIGNEE" && order.status === "IN_SERVICE"}
+        initialDraft={initialDraft}
+        draftStorageKey={canEditRecord ? `after-sales:service-draft:${order.id}:${user.id}` : null}
+        canEdit={canEditRecord}
+      />
+
+      <ServiceAttachmentPanel
+        orderId={order.id}
+        attachments={order.attachments}
+        canUpload={canEditRecord}
+        isReadOnlyFormerAssignee={access === "FORMER_ASSIGNEE"}
       />
 
       <section className="tech-create-card" data-testid="mobile-order-history">

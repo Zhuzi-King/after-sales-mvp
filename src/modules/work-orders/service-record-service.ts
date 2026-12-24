@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, UserRole } from "../../generated/prisma/client";
 import { ApiError } from "../../lib/api";
@@ -58,6 +59,39 @@ async function throwConditionalUpdateFailure(
   throw new ApiError(409, "WORK_ORDER_VERSION_CONFLICT", "工单已被他人修改，请刷新后重试");
 }
 
+function payloadHash(data: z.infer<typeof saveServiceRecordSchema>) {
+  return createHash("sha256").update(JSON.stringify({
+    version: data.version,
+    result: data.result,
+    actualFault: data.actualFault ?? null,
+    solution: data.solution ?? null,
+    notes: data.notes ?? null,
+  })).digest("hex");
+}
+
+async function findAppliedRequest(
+  tx: Prisma.TransactionClient,
+  workOrderId: string,
+  technicianId: string,
+  idempotencyKey: string,
+) {
+  return tx.serviceRecordWriteRequest.findUnique({
+    where: {
+      workOrderId_technicianId_idempotencyKey: {
+        workOrderId,
+        technicianId,
+        idempotencyKey,
+      },
+    },
+  });
+}
+
+function assertSameRequest(applied: { payloadHash: string }, hash: string) {
+  if (applied.payloadHash !== hash) {
+    throw new ApiError(409, "IDEMPOTENCY_KEY_CONFLICT", "该请求幂等键已用于其他服务记录内容，请刷新后重试");
+  }
+}
+
 export async function saveServiceRecord(
   actor: ServiceRecordActor,
   workOrderId: string,
@@ -66,10 +100,18 @@ export async function saveServiceRecord(
 ): Promise<WorkOrderDetail> {
   const id = z.uuid().parse(workOrderId);
   const data = saveServiceRecordSchema.parse(input);
+  const hash = payloadHash(data);
   const prisma = getPrismaClient();
 
   await prisma.$transaction(async (tx) => {
     const before = await loadOrderOrThrow(tx, id);
+    if (data.idempotencyKey) {
+      const applied = await findAppliedRequest(tx, id, actor.id, data.idempotencyKey);
+      if (applied) {
+        assertSameRequest(applied, hash);
+        return;
+      }
+    }
     assertWorkOrderOperation(actor, {
       assigneeId: before.assigneeId,
       previousAssigneeIds: previousAssigneeIds(before),
@@ -93,7 +135,26 @@ export async function saveServiceRecord(
       },
     });
     if (updated.count === 0) {
+      if (data.idempotencyKey) {
+        const applied = await findAppliedRequest(tx, id, actor.id, data.idempotencyKey);
+        if (applied) {
+          assertSameRequest(applied, hash);
+          return;
+        }
+      }
       return throwConditionalUpdateFailure(tx, id, actor.id);
+    }
+
+    if (data.idempotencyKey) {
+      await tx.serviceRecordWriteRequest.create({
+        data: {
+          workOrderId: id,
+          technicianId: actor.id,
+          idempotencyKey: data.idempotencyKey,
+          payloadHash: hash,
+          createdAt: now,
+        },
+      });
     }
 
     await tx.serviceRecord.upsert({
@@ -117,6 +178,10 @@ export async function saveServiceRecord(
         notes: content.notes,
         updatedAt: now,
       },
+    });
+
+    await tx.serviceRecordDraft.deleteMany({
+      where: { workOrderId: id, technicianId: actor.id },
     });
   });
 
