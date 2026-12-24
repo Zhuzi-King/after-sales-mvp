@@ -68,7 +68,7 @@ export default async function MobileWorkOrderDetailPage({ params }: Context) {
 
   return (
     <div className="tech-create-stack" data-testid="mobile-work-order-detail">
-      <Link className="tech-back-link" href="/m">← 返回我的工作台</Link>
+      <Link className="tech-back-link" href="/m/tasks">← 返回我的任务</Link>
 
       <section className="tech-create-card">
         <span className="eyebrow">移动端 · 工单详情</span>

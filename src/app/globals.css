@@ -1874,6 +1874,149 @@ h2 {
   color: var(--muted);
 }
 
+.mobile-task-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mobile-task-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid #d7dee6;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.mobile-task-tabs a span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mobile-task-tabs a.mobile-task-tab-active {
+  border-color: #176b5b;
+  background: #e9f5f1;
+  color: #124d42;
+  font-weight: 600;
+}
+
+.mobile-task-section {
+  display: grid;
+  gap: 10px;
+}
+
+.mobile-task-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mobile-task-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.mobile-task-section-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mobile-task-list {
+  display: grid;
+  gap: 12px;
+}
+
+.mobile-task-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.mobile-task-card-readonly {
+  background: #f7f8fa;
+}
+
+.mobile-task-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mobile-task-no {
+  font-weight: 700;
+  color: #124d42;
+}
+
+.mobile-task-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mobile-task-description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mobile-task-meta {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.mobile-task-meta > div {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.mobile-task-meta dt {
+  color: var(--muted);
+}
+
+.mobile-task-meta dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.mobile-task-meta .mobile-task-reject {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4e5;
+}
+
+.mobile-task-meta .mobile-task-reject dt,
+.mobile-task-meta .mobile-task-reject dd {
+  color: #8c4a00;
+}
+
+.mobile-task-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0f3;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mobile-task-foot .tech-back-link {
+  font-size: 13px;
+}
+
 @media print {
   body,
   .public-shell {

@@ -205,7 +205,7 @@ export const MOBILE_PAGES: MobilePage[] = [
     href: "/m/tasks",
     label: "我的任务",
     description: "查看待接单、待上门、服务中和验收驳回的本人工单",
-    plannedTask: "T3.5",
+    plannedTask: null,
   },
   {
     href: "/m/parts",
@@ -223,25 +223,25 @@ export const MOBILE_PAGES: MobilePage[] = [
     href: "/m/tasks/accept",
     label: "待接单",
     description: "查看当前负责人为本人且等待接单的工单",
-    plannedTask: "T3.5",
+    plannedTask: null,
   },
   {
     href: "/m/tasks/visit",
     label: "待上门",
     description: "查看已接单并等待到场的本人工单",
-    plannedTask: "T3.5",
+    plannedTask: null,
   },
   {
     href: "/m/tasks/service",
     label: "服务中",
     description: "查看正在服务的本人工单并登记服务记录",
-    plannedTask: "T3.5",
+    plannedTask: null,
   },
   {
     href: "/m/tasks/rejected",
     label: "验收驳回",
     description: "查看验收驳回后需要补充处理的工单",
-    plannedTask: "T3.5",
+    plannedTask: null,
   },
   {
     href: "/m/parts/requests/new",

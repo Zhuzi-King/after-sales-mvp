@@ -82,7 +82,11 @@ export function TechnicianActionPanel({
         </>
       ) : null}
       {isCurrentAssignee && !action ? (
-        <p className="manual-form-note">当前状态暂无需接单或到场操作。</p>
+        <p className="manual-form-note">
+          {order.status === "COMPLETED" || order.status === "CANCELLED"
+            ? "工单已结束，仅可查看。"
+            : "当前状态暂无需接单或到场操作。"}
+        </p>
       ) : null}
       {notice ? <p role="status" className="form-notice" data-testid="tech-operation-notice">{notice}</p> : null}
       {error ? <p role="alert" className="form-error" data-testid="tech-operation-error">{error}</p> : null}

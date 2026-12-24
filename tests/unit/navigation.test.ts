@@ -104,6 +104,9 @@ describe("technician mobile navigation", () => {
       }
     }
     expect(getMobilePage("/m/work-orders/new")?.plannedTask).toBeNull();
+    for (const href of ["/m/tasks", "/m/tasks/accept", "/m/tasks/visit", "/m/tasks/service", "/m/tasks/rejected"]) {
+      expect(getMobilePage(href)?.plannedTask).toBeNull();
+    }
     expect(getMobilePage("/admin/users")).toBeNull();
   });
 });
