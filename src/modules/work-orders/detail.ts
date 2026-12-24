@@ -133,6 +133,8 @@ export const WORK_ORDER_EVENT_ACTION_LABELS: Record<string, string> = {
   SERVICE_CANCEL: "客服作废工单",
   SERVICE_CREATE_MANUAL: "客服手工建单",
   TECHNICIAN_CREATE_SELF_ASSIGNED: "维修员自助建单（自动指派本人）",
+  SERVICE_DISPATCH: "客服分派工单",
+  SERVICE_REASSIGN: "客服改派工单",
 };
 
 export function workOrderEventActionLabel(action: string) {

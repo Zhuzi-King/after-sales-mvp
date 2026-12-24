@@ -11,6 +11,7 @@ import {
 import { getPendingRepairOrder } from "./pending-review-service";
 import type { PendingRepairOrder } from "./pending-review";
 import { normalizeSerialNoForMatch, toExpectedVisitAtDate } from "./public-report";
+import { workOrderReadinessIssues } from "./readiness";
 
 export const WORK_ORDER_EVENT_ACTIONS = {
   serviceUpdateInfo: "SERVICE_UPDATE_INFO",
@@ -213,32 +214,6 @@ async function throwConditionalUpdateFailure(tx: Prisma.TransactionClient, id: s
   throw new ApiError(409, "WORK_ORDER_VERSION_CONFLICT", "工单已被他人修改，请刷新后重试");
 }
 
-function readinessIssues(order: ReviewOrderRecord): string[] {
-  const issues: string[] = [];
-  if (!order.deviceId || !order.device) {
-    issues.push("关联设备档案");
-  } else {
-    if (order.device.status !== "ACTIVE") issues.push("关联设备处于启用状态");
-    if (normalizeSerialNoForMatch(order.serialNoSnapshot) !== normalizeSerialNoForMatch(order.device.serialNo)) {
-      issues.push("设备 SN 与设备档案一致");
-    }
-    if (order.storeId !== order.device.storeId) issues.push("门店归属与设备档案一致");
-    if (order.customerId !== order.device.store.customerId) issues.push("客户归属与设备档案一致");
-  }
-  if (!order.contactName.trim()) issues.push("联系人");
-  if (!order.contactPhone.trim()) issues.push("联系电话");
-  if (!order.storeNameInput.trim()) issues.push("门店名称");
-  if (!order.serviceAddress.trim()) issues.push("服务地址");
-  if (!order.serialNoSnapshot.trim()) issues.push("设备 SN");
-  if (!order.productSeries?.trim()) issues.push("产品系列");
-  if (!order.faultDescription.trim()) issues.push("故障描述");
-  if (order.orderType === "REPAIR") {
-    if (!order.serviceType) issues.push("服务类型");
-    if (!order.handlingMethod) issues.push("处理方式");
-  }
-  return issues;
-}
-
 async function loadUpdatedOrder(id: string): Promise<PendingRepairOrder> {
   const order = await getPendingRepairOrder(id);
   if (!order) throw new ApiError(404, "WORK_ORDER_NOT_FOUND", "工单不存在");
@@ -401,7 +376,7 @@ export async function confirmRepairOrder(
     assertPendingConfirm(before);
     assertVersion(before, data.version);
 
-    const issues = readinessIssues(before);
+    const issues = workOrderReadinessIssues(before);
     if (issues.length > 0) {
       throw new ApiError(
         409,

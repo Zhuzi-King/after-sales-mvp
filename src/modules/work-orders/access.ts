@@ -40,6 +40,13 @@ export function assertWorkOrderReadAccess(
   return access;
 }
 
+export function assertWorkOrderDispatcher(user: PolicyUser) {
+  assertPermission(user, "work-orders:dispatch");
+  if (user.role !== "ADMIN" && user.role !== "CUSTOMER_SERVICE") {
+    throw new ApiError(403, "FORBIDDEN", "仅客服或管理员可以分派或改派工单");
+  }
+}
+
 export function assertManualWorkOrderCreator(user: PolicyUser) {
   assertPermission(user, "work-orders:create");
   if (user.role !== "ADMIN" && user.role !== "CUSTOMER_SERVICE") {

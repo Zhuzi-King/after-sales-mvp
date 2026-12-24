@@ -654,6 +654,45 @@ h2 {
   font-weight: 600;
 }
 
+.dispatch-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dispatch-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dispatch-form input,
+.dispatch-form select {
+  padding: 8px 10px;
+  border: 1px solid #b9c2cc;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+
+.dispatch-form button {
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.dispatch-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .user-table th,
 .user-table td {
   padding: 12px;

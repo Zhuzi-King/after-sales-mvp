@@ -26,7 +26,9 @@ import {
   NOT_APPLICABLE_TEXT,
 } from "@/modules/work-orders/detail-display";
 import { getWorkOrderDetail } from "@/modules/work-orders/detail-service";
+import { listActiveDispatchTechnicians } from "@/modules/work-orders/dispatch-service";
 import { WORK_ORDER_TASK_LABELS, WORK_ORDER_TYPE_LABELS } from "@/modules/work-orders/manual-create";
+import { WorkOrderDispatchActions } from "./WorkOrderDispatchActions";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -172,6 +174,14 @@ export default async function WorkOrderDetailPage({ params }: Context) {
     throw error;
   }
 
+  const canDispatch = user.role === "ADMIN" || user.role === "CUSTOMER_SERVICE";
+  const canOperateAssignee = order.status === "PENDING_DISPATCH"
+    || order.status === "PENDING_ACCEPT"
+    || order.status === "PENDING_VISIT";
+  const dispatchTechnicians = canDispatch && canOperateAssignee
+    ? await listActiveDispatchTechnicians()
+    : [];
+
   return (
     <div className="content-stack" data-testid="work-order-detail">
       <Link className="detail-back-link" href="/admin/work-orders">← 返回工单列表</Link>
@@ -189,6 +199,20 @@ export default async function WorkOrderDetailPage({ params }: Context) {
         </div>
         <p>查看完整创建信息、派单与履约记录、服务与费用、附件及状态历史；空值明确显示“未填写”或“不适用”。</p>
       </section>
+
+      {canDispatch ? (
+        <WorkOrderDispatchActions
+          order={{
+            id: order.id,
+            orderNo: order.orderNo,
+            status: order.status,
+            version: order.version,
+            assigneeId: order.assigneeId,
+            assigneeName: order.assignee ? personText(order.assignee) : null,
+          }}
+          technicians={dispatchTechnicians}
+        />
+      ) : null}
 
       <div className="repair-grid">
         <section className="repair-section" data-testid="detail-overview">
