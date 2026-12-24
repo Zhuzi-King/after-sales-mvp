@@ -20,6 +20,7 @@ import {
 import { type WorkOrderDetail, workOrderEventActionLabel } from "@/modules/work-orders/detail";
 import { getWorkOrderDetail } from "@/modules/work-orders/detail-service";
 import { WORK_ORDER_TASK_LABELS, WORK_ORDER_TYPE_LABELS } from "@/modules/work-orders/manual-create";
+import { ServiceRecordPanel } from "./ServiceRecordPanel";
 import { TechnicianActionPanel } from "./TechnicianActionPanel";
 
 type Context = { params: Promise<{ id: string }> };
@@ -125,6 +126,18 @@ export default async function MobileWorkOrderDetailPage({ params }: Context) {
           <div><dt>创建时间</dt><dd>{formatDateTime(order.createdAt)}</dd></div>
         </dl>
       </section>
+
+      <ServiceRecordPanel
+        order={{
+          id: order.id,
+          orderType: order.orderType,
+          status: order.status,
+          version: order.version,
+          reviewNote: order.reviewNote,
+        }}
+        serviceRecord={order.serviceRecord}
+        canEdit={access === "CURRENT_ASSIGNEE" && order.status === "IN_SERVICE"}
+      />
 
       <section className="tech-create-card" data-testid="mobile-order-history">
         <h2>状态历史</h2>

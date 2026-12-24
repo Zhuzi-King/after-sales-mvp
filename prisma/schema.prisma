@@ -47,6 +47,7 @@ model User {
   workOrderEvents      WorkOrderEvent[] @relation("WorkOrderEventActor")
   fromWorkOrderEvents  WorkOrderEvent[] @relation("WorkOrderEventFromAssignee")
   toWorkOrderEvents    WorkOrderEvent[] @relation("WorkOrderEventToAssignee")
+  serviceRecords       ServiceRecord[]  @relation("ServiceRecordTechnician")
   uploadedAttachments  Attachment[]     @relation("AttachmentUploadedBy")
 
   @@map("users")
@@ -305,6 +306,7 @@ model WorkOrder {
   nextOrders          WorkOrder[]          @relation("WorkOrderPrevious")
   version             Int                  @default(0)
   events              WorkOrderEvent[]
+  serviceRecord       ServiceRecord?
   attachments         Attachment[]
   createdAt           DateTime             @default(now()) @map("created_at")
   updatedAt           DateTime             @updatedAt @map("updated_at")
@@ -345,6 +347,30 @@ model WorkOrderEvent {
   @@index([actorId, createdAt])
   @@index([toAssigneeId, workOrderId])
   @@map("work_order_events")
+}
+
+enum ServiceResult {
+  COMPLETED
+  NOT_COMPLETED
+}
+
+model ServiceRecord {
+  id           String        @id @default(uuid()) @db.Uuid
+  workOrderId  String        @unique @map("work_order_id") @db.Uuid
+  workOrder    WorkOrder     @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  technicianId String        @map("technician_id") @db.Uuid
+  technician   User          @relation("ServiceRecordTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  result       ServiceResult
+  actualFault  String?       @map("actual_fault")
+  solution     String?
+  notes        String?
+  startedAt    DateTime      @map("started_at")
+  submittedAt  DateTime?     @map("submitted_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@index([technicianId, updatedAt])
+  @@map("service_records")
 }
 
 model Attachment {

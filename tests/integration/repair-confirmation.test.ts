@@ -171,7 +171,7 @@ describe("customer service repair review", () => {
       serialNo: `${prefix}-WRONG-SN`,
       productSeries: null,
       faultDescription: "扫码无响应",
-    }));
+    }), new Date("2026-12-24T01:00:00.000Z"));
 
     const incomplete = await expectApiError(
       confirmRepairOrder(actor, created.workOrderId, { version: 0 }),

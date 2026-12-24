@@ -6,6 +6,7 @@ import type {
   WorkOrderSourceCode,
   WorkOrderStatus,
 } from "./constants";
+import type { ServiceResultCode } from "./service-record";
 
 export type WorkOrderDetailTypeCode = "REPAIR" | "INSPECTION" | "INSTALLATION";
 
@@ -52,6 +53,20 @@ export type WorkOrderDetailAttachment = {
   uploadedBy: string | null;
   uploader: WorkOrderDetailPerson | null;
   createdAt: string;
+};
+
+export type WorkOrderDetailServiceRecord = {
+  id: string;
+  technicianId: string;
+  technician: WorkOrderDetailPerson | null;
+  result: ServiceResultCode;
+  actualFault: string | null;
+  solution: string | null;
+  notes: string | null;
+  startedAt: string;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type WorkOrderDetailEvent = {
@@ -120,6 +135,7 @@ export type WorkOrderDetail = {
   cancelReason: string | null;
   previousOrderId: string | null;
   previousOrder: { id: string; orderNo: string } | null;
+  serviceRecord: WorkOrderDetailServiceRecord | null;
   attachments: WorkOrderDetailAttachment[];
   events: WorkOrderDetailEvent[];
   createdAt: string;

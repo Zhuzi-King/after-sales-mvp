@@ -28,6 +28,7 @@ import {
 import { getWorkOrderDetail } from "@/modules/work-orders/detail-service";
 import { listActiveDispatchTechnicians } from "@/modules/work-orders/dispatch-service";
 import { WORK_ORDER_TASK_LABELS, WORK_ORDER_TYPE_LABELS } from "@/modules/work-orders/manual-create";
+import { serviceRecordNotesLabel, serviceResultLabel } from "@/modules/work-orders/service-record";
 import { WorkOrderDispatchActions } from "./WorkOrderDispatchActions";
 
 type Context = { params: Promise<{ id: string }> };
@@ -334,7 +335,39 @@ export default async function WorkOrderDetailPage({ params }: Context) {
       <div className="repair-grid">
         <section className="repair-section" data-testid="detail-service-records">
           <h3>服务记录</h3>
-          <p className="repair-empty-hint">暂无服务记录</p>
+          {order.serviceRecord ? (
+            <dl className="repair-kv">
+              <div>
+                <dt>服务结果</dt>
+                <dd>{serviceResultLabel(order.orderType, order.serviceRecord.result)}</dd>
+              </div>
+              <div>
+                <dt>登记维修人员</dt>
+                <dd>{order.serviceRecord.technician ? personText(order.serviceRecord.technician) : EMPTY_FIELD_TEXT}</dd>
+              </div>
+              <div><dt>开始时间</dt><dd>{formatDateTime(order.serviceRecord.startedAt)}</dd></div>
+              <div><dt>提交验收时间</dt><dd>{formatDateTime(order.serviceRecord.submittedAt)}</dd></div>
+              <div><dt>最后更新时间</dt><dd>{formatDateTime(order.serviceRecord.updatedAt)}</dd></div>
+              {order.orderType === "REPAIR" ? (
+                <>
+                  <div className="repair-kv-wide">
+                    <dt>实际故障</dt>
+                    <dd>{displayText(order.serviceRecord.actualFault)}</dd>
+                  </div>
+                  <div className="repair-kv-wide">
+                    <dt>解决方案</dt>
+                    <dd>{displayText(order.serviceRecord.solution)}</dd>
+                  </div>
+                </>
+              ) : null}
+              <div className="repair-kv-wide">
+                <dt>{serviceRecordNotesLabel(order.orderType, order.serviceRecord.result)}</dt>
+                <dd>{displayText(order.serviceRecord.notes)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="repair-empty-hint">暂无服务记录</p>
+          )}
         </section>
         <section className="repair-section" data-testid="detail-parts">
           <h3>配件消耗</h3>

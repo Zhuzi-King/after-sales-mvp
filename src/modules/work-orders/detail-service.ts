@@ -19,9 +19,11 @@ import type {
   WorkOrderDetailDevice,
   WorkOrderDetailEvent,
   WorkOrderDetailPerson,
+  WorkOrderDetailServiceRecord,
   WorkOrderDetailStore,
   WorkOrderDetailTypeCode,
 } from "./detail";
+import type { ServiceResultCode } from "./service-record";
 
 const detailUserSelect = {
   id: true,
@@ -67,6 +69,21 @@ const detailInclude = {
   confirmer: { select: detailUserSelect },
   reviewer: { select: detailUserSelect },
   previousOrder: { select: { id: true, orderNo: true } },
+  serviceRecord: {
+    select: {
+      id: true,
+      technicianId: true,
+      technician: { select: detailUserSelect },
+      result: true,
+      actualFault: true,
+      solution: true,
+      notes: true,
+      startedAt: true,
+      submittedAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
   attachments: {
     select: {
       id: true,
@@ -165,6 +182,25 @@ function toAttachment(
   };
 }
 
+function toServiceRecord(
+  record: WorkOrderDetailRow["serviceRecord"],
+): WorkOrderDetailServiceRecord | null {
+  if (!record) return null;
+  return {
+    id: record.id,
+    technicianId: record.technicianId,
+    technician: toPerson(record.technician),
+    result: record.result as ServiceResultCode,
+    actualFault: record.actualFault,
+    solution: record.solution,
+    notes: record.notes,
+    startedAt: record.startedAt.toISOString(),
+    submittedAt: record.submittedAt?.toISOString() ?? null,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
 function toEvent(event: WorkOrderDetailRow["events"][number]): WorkOrderDetailEvent {
   return {
     id: event.id,
@@ -236,6 +272,7 @@ function toWorkOrderDetail(order: WorkOrderDetailRow): WorkOrderDetail {
     previousOrder: order.previousOrder
       ? { id: order.previousOrder.id, orderNo: order.previousOrder.orderNo }
       : null,
+    serviceRecord: toServiceRecord(order.serviceRecord),
     attachments: order.attachments.map(toAttachment),
     events: order.events.map(toEvent),
     createdAt: order.createdAt.toISOString(),
