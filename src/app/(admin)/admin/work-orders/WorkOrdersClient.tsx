@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   WORK_ORDER_PRIORITIES,
@@ -313,7 +314,9 @@ export function WorkOrdersClient({
             ) : (
               orderList.workOrders.map((order) => (
                 <tr key={order.id}>
-                  <td>{order.orderNo}</td>
+                  <td>
+                    <Link href={`/admin/work-orders/${order.id}`}>{order.orderNo}</Link>
+                  </td>
                   <td>{orderTypeLabel(order.orderType)}</td>
                   <td>{statusLabel(order.status)}</td>
                   <td>{sourceLabel(order.source)}</td>

@@ -644,6 +644,16 @@ h2 {
   min-width: 1320px;
 }
 
+.history-table {
+  min-width: 1080px;
+}
+
+.detail-back-link {
+  justify-self: start;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .user-table th,
 .user-table td {
   padding: 12px;
