@@ -21,8 +21,8 @@ export type NotificationListResult = {
 
 const unreadOnlySchema = z.preprocess(
   (value) => (typeof value === "string" ? value.trim() || undefined : value),
-  z.enum(["true", "false"]).optional(),
-).transform((value) => value === "true");
+  z.union([z.boolean(), z.enum(["true", "false"])]).optional(),
+).transform((value) => value === true || value === "true");
 
 export const notificationListQuerySchema = z.object({
   unreadOnly: unreadOnlySchema,

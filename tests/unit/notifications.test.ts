@@ -27,11 +27,13 @@ describe("notification list query validation", () => {
       pageSize: 100,
     });
     expect(notificationListQuerySchema.parse({ unreadOnly: "false" }).unreadOnly).toBe(false);
+    expect(notificationListQuerySchema.parse({ unreadOnly: true }).unreadOnly).toBe(true);
+    expect(notificationListQuerySchema.parse({ unreadOnly: false }).unreadOnly).toBe(false);
   });
 
   it("rejects invalid unread flags and pagination", () => {
     expect(() => notificationListQuerySchema.parse({ unreadOnly: "yes" })).toThrow();
-    expect(() => notificationListQuerySchema.parse({ unreadOnly: true })).toThrow();
+    expect(() => notificationListQuerySchema.parse({ unreadOnly: 1 })).toThrow();
     expect(() => notificationListQuerySchema.parse({ page: "0" })).toThrow();
     expect(() => notificationListQuerySchema.parse({ page: "1.5" })).toThrow();
     expect(() => notificationListQuerySchema.parse({ pageSize: "0" })).toThrow();
