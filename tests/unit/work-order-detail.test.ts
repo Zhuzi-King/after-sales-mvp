@@ -51,6 +51,9 @@ describe("work order detail field display", () => {
     expect(workOrderEventActionLabel("SERVICE_REASSIGN")).toBe("客服改派工单");
     expect(workOrderEventActionLabel("TECHNICIAN_ACCEPT")).toBe("维修员接单");
     expect(workOrderEventActionLabel("TECHNICIAN_START_SERVICE")).toBe("维修员到场并开始服务");
+    expect(workOrderEventActionLabel("TECHNICIAN_SUBMIT_REVIEW")).toBe("维修员提交验收");
+    expect(workOrderEventActionLabel("SERVICE_REVIEW_APPROVE")).toBe("客服验收通过并完成工单");
+    expect(workOrderEventActionLabel("SERVICE_REVIEW_REJECT")).toBe("客服验收驳回并退回服务中");
     expect(workOrderEventActionLabel("FUTURE_ACTION")).toBe("FUTURE_ACTION");
     expect(ATTACHMENT_CATEGORY_LABELS).toEqual({
       REPORT: "报修照片",

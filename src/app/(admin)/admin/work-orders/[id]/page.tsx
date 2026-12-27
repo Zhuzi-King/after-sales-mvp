@@ -30,6 +30,7 @@ import { listActiveDispatchTechnicians } from "@/modules/work-orders/dispatch-se
 import { WORK_ORDER_TASK_LABELS, WORK_ORDER_TYPE_LABELS } from "@/modules/work-orders/manual-create";
 import { serviceRecordNotesLabel, serviceResultLabel } from "@/modules/work-orders/service-record";
 import { WorkOrderDispatchActions } from "./WorkOrderDispatchActions";
+import { WorkOrderReviewActions } from "./WorkOrderReviewActions";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -212,6 +213,17 @@ export default async function WorkOrderDetailPage({ params }: Context) {
             assigneeName: order.assignee ? personText(order.assignee) : null,
           }}
           technicians={dispatchTechnicians}
+        />
+      ) : null}
+
+      {canDispatch && order.status === "PENDING_REVIEW" ? (
+        <WorkOrderReviewActions
+          order={{
+            id: order.id,
+            status: order.status,
+            version: order.version,
+            reviewNote: order.reviewNote,
+          }}
         />
       ) : null}
 

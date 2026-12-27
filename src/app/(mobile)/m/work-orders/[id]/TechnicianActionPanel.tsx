@@ -85,7 +85,11 @@ export function TechnicianActionPanel({
         <p className="manual-form-note">
           {order.status === "COMPLETED" || order.status === "CANCELLED"
             ? "工单已结束，仅可查看。"
-            : "当前状态暂无需接单或到场操作。"}
+            : order.status === "PENDING_REVIEW"
+              ? "已提交验收，等待客服或管理员验收；服务记录已锁定。"
+              : order.status === "IN_SERVICE"
+                ? "服务完成后请在服务记录区域保存记录并提交验收。"
+                : "当前状态暂无需接单或到场操作。"}
         </p>
       ) : null}
       {notice ? <p role="status" className="form-notice" data-testid="tech-operation-notice">{notice}</p> : null}

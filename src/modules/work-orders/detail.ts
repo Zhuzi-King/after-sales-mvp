@@ -153,6 +153,9 @@ export const WORK_ORDER_EVENT_ACTION_LABELS: Record<string, string> = {
   SERVICE_REASSIGN: "客服改派工单",
   TECHNICIAN_ACCEPT: "维修员接单",
   TECHNICIAN_START_SERVICE: "维修员到场并开始服务",
+  TECHNICIAN_SUBMIT_REVIEW: "维修员提交验收",
+  SERVICE_REVIEW_APPROVE: "客服验收通过并完成工单",
+  SERVICE_REVIEW_REJECT: "客服验收驳回并退回服务中",
 };
 
 export function workOrderEventActionLabel(action: string) {

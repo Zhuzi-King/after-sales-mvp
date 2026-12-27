@@ -152,6 +152,10 @@ export function ServiceRecordPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [canRetrySave, setCanRetrySave] = useState(false);
+  const [hasSavedRecord, setHasSavedRecord] = useState(Boolean(serviceRecord));
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(Boolean(initialDraft));
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [submittedForReview, setSubmittedForReview] = useState(false);
   const [draftStatus, setDraftStatus] = useState<DraftStatus>(() => (
     initialDraft ? { kind: "restored", updatedAt: initialDraft.updatedAt } : { kind: "idle" }
   ));
@@ -164,6 +168,7 @@ export function ServiceRecordPanel({
   const latestDraftRequestRef = useRef(0);
   const pendingSaveRef = useRef<{ signature: string; key: string } | null>(null);
   const submittingRef = useRef(false);
+  const submittingReviewRef = useRef(false);
   const savedSuccessfullyRef = useRef(false);
   const draftStatusRef = useRef(draftStatus);
   const syncDraftRef = useRef<(nextValues: FormValues, revision: number) => Promise<void>>(async () => undefined);
@@ -289,6 +294,7 @@ export function ServiceRecordPanel({
     valuesRef.current = restored;
     revisionRef.current = local.clientRevision;
     setValues(restored);
+    setHasUnsavedChanges(true);
     setDraftStatus({ kind: "pending" });
     void syncDraftRef.current(restored, local.clientRevision);
     // only restore once on mount; later edits are handled by field handlers
@@ -325,6 +331,7 @@ export function ServiceRecordPanel({
     setError(null);
     setNotice(null);
     setCanRetrySave(false);
+    setHasUnsavedChanges(true);
     pendingSaveRef.current = null;
     savedSuccessfullyRef.current = false;
     const nextRevision = revisionRef.current + 1;
@@ -354,7 +361,7 @@ export function ServiceRecordPanel({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current || submittingReviewRef.current) return;
     const current = valuesRef.current;
     if (!current.result) {
       setError("请选择服务结果");
@@ -402,6 +409,8 @@ export function ServiceRecordPanel({
       savedSuccessfullyRef.current = true;
       pendingSaveRef.current = null;
       setCanRetrySave(false);
+      setHasSavedRecord(true);
+      setHasUnsavedChanges(false);
       removeLocalDraft();
       const nextVersion = typeof payload.workOrder?.version === "number"
         ? payload.workOrder.version
@@ -434,15 +443,79 @@ export function ServiceRecordPanel({
     }
   }
 
+  async function handleSubmitReview() {
+    if (submittingReviewRef.current || submittingRef.current) return;
+    if (!hasSavedRecord || hasUnsavedChanges) {
+      setError("请先保存服务记录后再提交验收");
+      return;
+    }
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    draftAbortRef.current?.abort();
+    latestDraftRequestRef.current += 1;
+    submittingReviewRef.current = true;
+    setSubmittingReview(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const payload = await requestJson<SaveRecordResponse>(
+        `/api/v1/work-orders/${order.id}/submit-review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ version: versionRef.current }),
+        },
+        15000,
+      );
+      const nextVersion = typeof payload.workOrder?.version === "number"
+        ? payload.workOrder.version
+        : versionRef.current + 1;
+      versionRef.current = nextVersion;
+      setVersion(nextVersion);
+      setSubmittedForReview(true);
+      setNotice(order.reviewNote ? "已重新提交验收，等待客服验收" : "已提交验收，等待客服验收");
+      router.refresh();
+    } catch (submitError) {
+      const failure = submitError as RequestFailure;
+      if (failure.kind === "network") {
+        setError("网络较慢或已断开，尚未确认提交验收结果；请刷新页面确认工单状态后再操作。");
+      } else if (
+        failure.code === "WORK_ORDER_VERSION_CONFLICT"
+        || failure.code === "INVALID_WORK_ORDER_STATE"
+        || failure.code === "SERVICE_RECORD_REQUIRED"
+        || failure.code === "SERVICE_RECORD_INCOMPLETE"
+      ) {
+        setError(`${failure.message}。请刷新页面获取最新工单状态后再操作。`);
+      } else {
+        setError(failure.message || "提交验收失败，请稍后重试");
+      }
+    } finally {
+      submittingReviewRef.current = false;
+      setSubmittingReview(false);
+    }
+  }
+
   const showDraftRetry = draftStatus.kind === "offline" || draftStatus.kind === "error";
   const draftStatusClassName = draftStatus.kind === "offline" || draftStatus.kind === "error" || draftStatus.kind === "conflict"
     ? "service-draft-status service-draft-status-warning"
     : "service-draft-status";
+  const formLocked = submitting || submittingReview || submittedForReview;
+  const submitReviewDisabled = formLocked
+    || !hasSavedRecord
+    || hasUnsavedChanges
+    || submittedForReview;
   const saveButtonLabel = submitting
     ? "保存中…"
     : canRetrySave
       ? "重试保存服务记录"
       : "保存服务记录";
+  const submitReviewLabel = submittingReview
+    ? "提交验收中…"
+    : order.reviewNote
+      ? "重新提交验收"
+      : "提交验收";
 
   return (
     <section className="tech-create-card service-record-card" data-testid="mobile-service-record">
@@ -500,7 +573,7 @@ export function ServiceRecordPanel({
             <select
               value={values.result}
               onChange={(event) => handleFieldChange("result", event.target.value as ServiceResultCode | "")}
-              disabled={submitting}
+              disabled={formLocked}
               data-testid="service-result"
             >
               <option value="">请选择服务结果</option>
@@ -517,7 +590,7 @@ export function ServiceRecordPanel({
                   onChange={(event) => handleFieldChange("actualFault", event.target.value)}
                   rows={3}
                   maxLength={2000}
-                  disabled={submitting}
+                  disabled={formLocked}
                   data-testid="service-actual-fault"
                 />
               </label>
@@ -527,7 +600,7 @@ export function ServiceRecordPanel({
                   onChange={(event) => handleFieldChange("solution", event.target.value)}
                   rows={3}
                   maxLength={2000}
-                  disabled={submitting}
+                  disabled={formLocked}
                   data-testid="service-solution"
                 />
               </label>
@@ -539,7 +612,7 @@ export function ServiceRecordPanel({
               onChange={(event) => handleFieldChange("notes", event.target.value)}
               rows={4}
               maxLength={2000}
-              disabled={submitting}
+              disabled={formLocked}
               required={notesRequired}
               data-testid="service-notes"
             />
@@ -557,23 +630,37 @@ export function ServiceRecordPanel({
                 type="button"
                 className="secondary-action"
                 onClick={handleRetryDraft}
-                disabled={submitting}
+                disabled={formLocked}
                 data-testid="service-draft-retry"
               >
                 重试同步草稿
               </button>
             ) : null}
           </div>
-          <div className="tech-create-actions">
+          <div className="tech-create-actions service-record-actions">
             <button
               type="submit"
               className="primary-action"
-              disabled={submitting}
+              disabled={formLocked}
               data-testid="service-save"
             >
               {saveButtonLabel}
             </button>
+            <button
+              type="button"
+              className="secondary-action"
+              onClick={handleSubmitReview}
+              disabled={submitReviewDisabled}
+              data-testid="service-submit-review"
+            >
+              {submitReviewLabel}
+            </button>
           </div>
+          <p className="manual-form-note" data-testid="service-submit-hint">
+            {!hasSavedRecord || hasUnsavedChanges
+              ? "请先保存服务记录后再提交验收；提交验收后服务记录将锁定。"
+              : "提交验收后服务记录将锁定，等待客服或管理员验收。"}
+          </p>
           {notice ? <p role="status" className="form-notice" data-testid="service-notice">{notice}</p> : null}
           {error ? <p role="alert" className="form-error" data-testid="service-error">{error}</p> : null}
         </form>
