@@ -82,7 +82,7 @@ const BACKEND_GROUPS: NavigationGroup[] = [
         label: "工单统计",
         description: "状态、来源、人员和门店维度的基础统计",
         permission: "reports:read",
-        plannedTask: "T3.9",
+        plannedTask: null,
       },
     ],
   },

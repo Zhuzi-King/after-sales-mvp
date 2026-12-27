@@ -4,6 +4,10 @@ import { ApiError } from "../../lib/api";
 import { getPrismaClient } from "../../lib/prisma";
 import { assertManualWorkOrderCreator } from "./access";
 import {
+  notifyServiceDesk,
+  workOrderNotificationTypeLabel,
+} from "../notifications/work-order-notifications";
+import {
   WORK_ORDER_PRIORITIES,
   type HandlingMethodCode,
   type ServiceTypeCode,
@@ -272,6 +276,12 @@ export async function createManualWorkOrder(
             reason: null,
             createdAt: now,
           },
+        });
+        await notifyServiceDesk(tx, {
+          workOrderId: order.id,
+          title: "新工单待分派",
+          content: `${orderNo}：${workOrderNotificationTypeLabel(data.orderType)}，门店 ${data.storeNameInput}，请及时分派`,
+          createdAt: now,
         });
         return order.id;
       });

@@ -12,6 +12,10 @@ import { getPendingRepairOrder } from "./pending-review-service";
 import type { PendingRepairOrder } from "./pending-review";
 import { normalizeSerialNoForMatch, toExpectedVisitAtDate } from "./public-report";
 import { workOrderReadinessIssues } from "./readiness";
+import {
+  notifyServiceDesk,
+  workOrderNotificationTypeLabel,
+} from "../notifications/work-order-notifications";
 
 export const WORK_ORDER_EVENT_ACTIONS = {
   serviceUpdateInfo: "SERVICE_UPDATE_INFO",
@@ -414,6 +418,12 @@ export async function confirmRepairOrder(
         reason: null,
         createdAt: now,
       },
+    });
+    await notifyServiceDesk(tx, {
+      workOrderId: id,
+      title: "报修已确认待分派",
+      content: `${before.orderNo}：${workOrderNotificationTypeLabel(before.orderType)}，等待分派维修人员`,
+      createdAt: now,
     });
   });
 

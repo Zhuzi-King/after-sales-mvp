@@ -9,6 +9,7 @@ import { MOBILE_TABS } from "@/modules/auth/navigation";
 
 type MobileShellProps = {
   user: { name: string; roleLabel: string; workerTypeLabel: string };
+  unreadCount: number;
   children: ReactNode;
 };
 
@@ -19,7 +20,7 @@ function activeMobileTab(pathname: string) {
     ?? "/m";
 }
 
-export function MobileShell({ user, children }: MobileShellProps) {
+export function MobileShell({ user, unreadCount, children }: MobileShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const activeKey = activeMobileTab(pathname);
@@ -39,8 +40,16 @@ export function MobileShell({ user, children }: MobileShellProps) {
         <Link className="mobile-brand" href="/m">售后移动端</Link>
       </NavBar>
       <div className="mobile-userline">
-        <span>{user.name}</span>
-        <span>{user.roleLabel} · {user.workerTypeLabel}</span>
+        <div>
+          <span>{user.name}</span>
+          <span> · {user.roleLabel} · {user.workerTypeLabel}</span>
+        </div>
+        <Link className="notification-link" href="/m/notifications" data-testid="mobile-notifications-link">
+          通知
+          {unreadCount > 0 ? (
+            <span className="notification-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+          ) : null}
+        </Link>
       </div>
       <main className="mobile-content">{children}</main>
       <div className="mobile-tabbar">

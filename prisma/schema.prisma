@@ -51,6 +51,7 @@ model User {
   serviceRecordDrafts    ServiceRecordDraft[]    @relation("ServiceRecordDraftTechnician")
   serviceRecordRequests  ServiceRecordWriteRequest[] @relation("ServiceRecordRequestTechnician")
   uploadedAttachments    Attachment[]            @relation("AttachmentUploadedBy")
+  notifications          Notification[]
 
   @@map("users")
 }
@@ -312,6 +313,7 @@ model WorkOrder {
   serviceRecordDraft    ServiceRecordDraft?
   serviceRecordRequests ServiceRecordWriteRequest[]
   attachments           Attachment[]
+  notifications         Notification[]
   createdAt           DateTime             @default(now()) @map("created_at")
   updatedAt           DateTime             @updatedAt @map("updated_at")
 
@@ -429,4 +431,23 @@ model Attachment {
   @@index([workOrderId])
   @@index([partId, category])
   @@map("attachments")
+}
+
+model Notification {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  content       String
+  workOrderId   String?   @map("work_order_id") @db.Uuid
+  workOrder     WorkOrder? @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  partRequestId String?   @map("part_request_id") @db.Uuid
+  readAt        DateTime? @map("read_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([workOrderId])
+  @@index([createdAt])
+  @@map("notifications")
 }

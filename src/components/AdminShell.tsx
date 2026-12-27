@@ -12,6 +12,7 @@ const { Content, Header, Sider } = Layout;
 type AdminShellProps = {
   user: { name: string; roleLabel: string };
   groups: NavigationGroup[];
+  unreadCount: number;
   children: ReactNode;
 };
 
@@ -48,7 +49,7 @@ function buildMenuItems(groups: NavigationGroup[]): MenuProps["items"] {
   return items;
 }
 
-export function AdminShell({ user, groups, children }: AdminShellProps) {
+export function AdminShell({ user, groups, unreadCount, children }: AdminShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuItems = buildMenuItems(groups);
@@ -87,6 +88,12 @@ export function AdminShell({ user, groups, children }: AdminShellProps) {
               <strong>{navigationLabel(pathname, groups)}</strong>
             </div>
             <div className="admin-user">
+              <Link className="notification-link" href="/admin/notifications" data-testid="admin-notifications-link">
+                通知
+                {unreadCount > 0 ? (
+                  <span className="notification-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+                ) : null}
+              </Link>
               <span>{user.name}</span>
               <span className="role-pill">{user.roleLabel}</span>
               <Link className="logout-button" href="/account/password">修改密码</Link>

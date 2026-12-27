@@ -7,6 +7,10 @@ import type { WorkOrderDetail } from "./detail";
 import { getWorkOrderDetail } from "./detail-service";
 import type { WorkOrderStatus } from "./constants";
 import { workOrderReadinessIssues } from "./readiness";
+import {
+  notifyAssignedUser,
+  workOrderNotificationTypeLabel,
+} from "../notifications/work-order-notifications";
 
 export const WORK_ORDER_DISPATCH_EVENT_ACTIONS = {
   dispatch: "SERVICE_DISPATCH",
@@ -171,6 +175,12 @@ export async function dispatchWorkOrder(
         createdAt: now,
       },
     });
+    await notifyAssignedUser(tx, technician.id, {
+      workOrderId: id,
+      title: "新工单待接单",
+      content: `${before.orderNo}：${workOrderNotificationTypeLabel(before.orderType)}，门店 ${before.storeNameInput}，已分派给你，请及时接单`,
+      createdAt: now,
+    });
   });
 
   return getWorkOrderDetail(actor, id);
@@ -230,6 +240,20 @@ export async function reassignWorkOrder(
         createdAt: now,
       },
     });
+    await notifyAssignedUser(tx, technician.id, {
+      workOrderId: id,
+      title: "工单已改派给你",
+      content: `${before.orderNo}：已改派给你，请重新接单`,
+      createdAt: now,
+    });
+    if (before.assigneeId) {
+      await notifyAssignedUser(tx, before.assigneeId, {
+        workOrderId: id,
+        title: "工单已改派",
+        content: `${before.orderNo}：已改派给 ${technician.name}，你仅可查看`,
+        createdAt: now,
+      });
+    }
   });
 
   return getWorkOrderDetail(actor, id);

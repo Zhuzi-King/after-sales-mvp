@@ -7,6 +7,7 @@ import type { WorkOrderDetail } from "./detail";
 import { getWorkOrderDetail } from "./detail-service";
 import type { WorkOrderStatus } from "./constants";
 import { assertWorkOrderTransition } from "./state-machine";
+import { notifyServiceDesk } from "../notifications/work-order-notifications";
 
 export const WORK_ORDER_TECHNICIAN_EVENT_ACTIONS = {
   accept: "TECHNICIAN_ACCEPT",
@@ -136,6 +137,14 @@ async function acceptOrStartService(
         reason: null,
         createdAt: now,
       },
+    });
+    await notifyServiceDesk(tx, {
+      workOrderId: id,
+      title: mode === "accept" ? "维修员已接单" : "维修员已到场开始服务",
+      content: mode === "accept"
+        ? `${before.orderNo}：${actorNameSnapshot(actor)} 已接单，等待上门`
+        : `${before.orderNo}：${actorNameSnapshot(actor)} 已到场并开始服务`,
+      createdAt: now,
     });
   });
 

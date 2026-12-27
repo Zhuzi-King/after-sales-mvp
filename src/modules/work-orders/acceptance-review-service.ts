@@ -15,6 +15,10 @@ import {
   type ServiceRecordOrderType,
 } from "./service-record";
 import { assertWorkOrderTransition } from "./state-machine";
+import {
+  notifyAssignedUser,
+  notifyServiceDesk,
+} from "../notifications/work-order-notifications";
 
 export const WORK_ORDER_ACCEPTANCE_EVENT_ACTIONS = {
   submitReview: "TECHNICIAN_SUBMIT_REVIEW",
@@ -198,6 +202,13 @@ export async function submitWorkOrderForReview(
       },
     });
 
+    await notifyServiceDesk(tx, {
+      workOrderId: id,
+      title: "工单待验收",
+      content: `${before.orderNo}：${actorNameSnapshot(actor, "维修人员")} 已提交验收，请及时验收`,
+      createdAt: now,
+    });
+
     await tx.serviceRecordDraft.deleteMany({ where: { workOrderId: id } });
   });
 
@@ -259,6 +270,13 @@ export async function approveWorkOrderReview(
         createdAt: now,
       },
     });
+
+    await notifyAssignedUser(tx, before.assigneeId, {
+      workOrderId: id,
+      title: "工单验收通过",
+      content: `${before.orderNo} 已验收通过并完成${data.note ? `：${data.note}` : ""}`,
+      createdAt: now,
+    });
   });
 
   return getWorkOrderDetail(actor, id);
@@ -310,6 +328,13 @@ export async function rejectWorkOrderReview(
         reason: data.reason,
         createdAt: now,
       },
+    });
+
+    await notifyAssignedUser(tx, before.assigneeId, {
+      workOrderId: id,
+      title: "工单验收驳回",
+      content: `${before.orderNo} 验收驳回：${data.reason}，请补充处理后重新提交验收`,
+      createdAt: now,
     });
   });
 

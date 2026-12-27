@@ -4,6 +4,10 @@ import { ApiError } from "../../lib/api";
 import { getPrismaClient } from "../../lib/prisma";
 import { assertTechnicianSelfWorkOrderCreator } from "./access";
 import {
+  notifyAssignedUser,
+  workOrderNotificationTypeLabel,
+} from "../notifications/work-order-notifications";
+import {
   WORK_ORDER_PRIORITIES,
   type HandlingMethodCode,
   type ServiceTypeCode,
@@ -312,6 +316,12 @@ export async function createTechnicianWorkOrder(
             reason: TECHNICIAN_SELF_DISPATCH_MARKER,
             createdAt: now,
           },
+        });
+        await notifyAssignedUser(tx, currentUser.id, {
+          workOrderId: order.id,
+          title: "新工单已指派给你",
+          content: `${order.orderNo}：${workOrderNotificationTypeLabel(order.orderType)}，门店 ${order.storeNameInput}，请及时接单`,
+          createdAt: now,
         });
         return order.id;
       });

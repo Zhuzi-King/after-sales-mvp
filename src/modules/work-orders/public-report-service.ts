@@ -4,6 +4,10 @@ import { getPrismaClient } from "../../lib/prisma";
 import { getPublicUploadConfig } from "../attachments/public-upload-config";
 import { hashUploadToken } from "../attachments/public-upload-security";
 import {
+  notifyServiceDesk,
+  workOrderNotificationTypeLabel,
+} from "../notifications/work-order-notifications";
+import {
   assertWorkOrderIdempotencyOwnership,
   findWorkOrderByIdempotencyKey,
   lockWorkOrderIdempotency,
@@ -167,6 +171,13 @@ async function createOrderOnce(
       reason: null,
       createdAt: now,
     },
+  });
+
+  await notifyServiceDesk(tx, {
+    workOrderId: workOrder.id,
+    title: "新报修待确认",
+    content: `${workOrder.orderNo}：${workOrderNotificationTypeLabel(data.orderType)}，门店 ${data.storeName}（设备 SN ${data.serialNo}），请及时确认`,
+    createdAt: now,
   });
 
   return { workOrderId: workOrder.id, orderNo: workOrder.orderNo, created: true };
