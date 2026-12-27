@@ -443,7 +443,10 @@ describe("customer service repair review", () => {
 
   it("cancels with traceable reason and allows only one concurrent confirmation", async () => {
     const actor = await createActor("作废客服");
-    const created = await createOrder(makeInput({ serialNo: `${prefix}-CANCEL-SN` }));
+    const created = await createOrder(
+      makeInput({ serialNo: `${prefix}-CANCEL-SN` }),
+      new Date("2026-12-24T03:30:00.000Z"),
+    );
     const cancelTime = new Date("2026-12-24T04:00:00.000Z");
     const cancelled = await cancelRepairOrder(actor, created.workOrderId, {
       version: 0,
